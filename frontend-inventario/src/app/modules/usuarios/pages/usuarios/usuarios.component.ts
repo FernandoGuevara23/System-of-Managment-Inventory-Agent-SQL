@@ -27,6 +27,7 @@ export class UsuariosComponent implements OnInit {
   guardandoUsuario = false;
   usuarioSeleccionado: Usuario | null = null;
   usuarioEnEdicion: Usuario | null = null;
+  tipoEdicionUsuario: 'nombre' | 'contrasena' | null = null;
 
   constructor(
     private readonly formBuilder: FormBuilder,
@@ -39,6 +40,10 @@ export class UsuariosComponent implements OnInit {
       full_name: ['', [Validators.required, Validators.maxLength(150)]],
       password: ['', [Validators.required, Validators.minLength(6)]],
     });
+  }
+
+  get usuarioActual(): Usuario | null {
+    return this.usuariosService.obtenerUsuarioActual();
   }
 
   ngOnInit(): void {
@@ -68,6 +73,7 @@ export class UsuariosComponent implements OnInit {
       return;
     }
     this.usuarioEnEdicion = null;
+    this.tipoEdicionUsuario = null;
     this.usuarioForm.enable();
     this.usuarioForm.get('password')?.setValidators([Validators.required, Validators.minLength(6)]);
     this.usuarioForm.get('password')?.updateValueAndValidity();
@@ -92,6 +98,7 @@ export class UsuariosComponent implements OnInit {
     if (this.usuarioForm.invalid) {
       this.usuarioForm.markAllAsTouched();
       this.error = 'Completa los campos obligatorios del usuario';
+      this.changeDetectorRef.markForCheck();
       return;
     }
 
@@ -125,91 +132,134 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
-  async eliminarUsuario(id: number): Promise<void> {
-    if (!await this.dialogs.confirm('¿Deseas eliminar este usuario?', 'Eliminar usuario', 'error')) {
+  editarUsuario(usuario: Usuario): void {
+    if (usuario.Id !== this.usuarioActual?.Id) {
+      this.error = 'Solo puedes cambiar la contraseña de tu propio usuario';
+      return;
+    }
+    this.usuarioEnEdicion = usuario;
+    this.tipoEdicionUsuario = 'contrasena';
+    this.mostrarFormulario = true;
+    this.usuarioForm.enable();
+    this.usuarioForm.get('password')?.setValidators([Validators.required, Validators.minLength(6)]);
+    this.usuarioForm.reset({
+      username: usuario.UserName,
+      full_name: usuario.Nombre_Completo ?? '',
+      password: '',
+    });
+    this.usuarioForm.get('username')?.disable();
+    this.usuarioForm.get('full_name')?.disable();
+    this.usuarioForm.get('password')?.updateValueAndValidity();
+    this.error = '';
+    this.mensaje = '';
+  }
+
+  editarNombre(usuario: Usuario): void {
+    if (usuario.Id !== this.usuarioActual?.Id) {
+      this.error = 'Solo puedes cambiar el nombre de tu propio usuario';
+      return;
+    }
+    this.usuarioEnEdicion = usuario;
+    this.tipoEdicionUsuario = 'nombre';
+    this.mostrarFormulario = true;
+    this.usuarioForm.enable();
+    this.usuarioForm.reset({
+      username: usuario.UserName,
+      full_name: usuario.Nombre_Completo ?? '',
+      password: '',
+    });
+    this.usuarioForm.get('username')?.disable();
+    this.usuarioForm.get('password')?.clearValidators();
+    this.usuarioForm.get('password')?.disable();
+    this.usuarioForm.get('password')?.updateValueAndValidity();
+    this.error = '';
+    this.mensaje = '';
+    this.usuarioForm.reset()
+  }
+
+  guardarEdicion(usuario: Usuario): void {
+    if (this.tipoEdicionUsuario === 'nombre') {
+      this.guardarNombre(usuario);
+      return;
+    }
+    this.cambiarContrasena(usuario);
+  }
+
+  async guardarNombre(usuario: Usuario): Promise<void> {
+    if (this.guardandoUsuario) return;
+    if (usuario.Id !== this.usuarioActual?.Id) {
+      this.error = 'Solo puedes cambiar el nombre de tu propio usuario';
+      return;
+    }
+    if (this.usuarioForm.invalid) {
+      this.usuarioForm.markAllAsTouched();
+      this.error = 'Ingresa un nombre completo de hasta 150 caracteres';
       return;
     }
 
-    this.usuariosService.eliminar(id).subscribe({
-      next: () => {
-        this.tipoMensaje = 'warning';
-        this.mensaje = 'Usuario eliminado';
-        this.cargarUsuarios();
+    const nombreCompleto = String(this.usuarioForm.get('full_name')?.value ?? '').trim();
+    if (!await this.dialogs.confirm('¿Deseas actualizar el nombre de tu cuenta?', 'Confirmar acción', 'success')) return;
+    this.guardandoUsuario = true;
+    this.error = '';
+    this.mensaje = '';
+    this.usuariosService.cambiarMiNombreCompleto(nombreCompleto).subscribe({
+      next: (respuesta) => {
+        this.guardandoUsuario = false;
+        this.limpiarFormulario();
+        if (respuesta.data) {
+          this.usuarios = this.usuarios.map(item => item.Id === respuesta.data!.Id ? respuesta.data! : item);
+        }
+        this.tipoMensaje = 'success';
+        this.mensaje = 'Nombre actualizado correctamente';
+        this.mostrarFormulario = false;
+        this.limpiarFormulario();
+    
+        this.changeDetectorRef.markForCheck();
       },
-      error: () => {
-        this.error = 'No se pudo eliminar el usuario';
+      error: (respuesta: HttpErrorResponse) => {
+        this.guardandoUsuario = false;
+        const detalle = respuesta.error as { error?: string; message?: string } | null;
+        this.error = detalle?.error ?? detalle?.message ?? 'No se pudo actualizar el nombre';
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
-editarUsuario(usuario: Usuario): void {
-  this.usuarioEnEdicion = usuario;
-  this.mostrarFormulario = true;
-  this.usuarioForm.enable();
-  this.usuarioForm.get('username')?.disable();
-  this.usuarioForm.get('password')?.setValidators([Validators.minLength(6)]);
-  this.usuarioForm.get('password')?.updateValueAndValidity();
-  this.usuarioForm.reset({
-    username: usuario.UserName,
-    full_name: usuario.Nombre_Completo ?? '',
-    password: ''
-  });
-  this.error = '';
-  this.mensaje = '';
-}
 
-async editarAdmin(usuario: Usuario): Promise<void> {
-  if (this.guardandoUsuario) return;
-  if (this.usuarioForm.invalid) {
-    this.usuarioForm.markAllAsTouched();
-    this.error = 'Escribe el nombre completo y revisa la contraseña';
-    return;
+  async cambiarContrasena(usuario: Usuario): Promise<void> {
+    if (this.guardandoUsuario) return;
+    if (usuario.Id !== this.usuarioActual?.Id) {
+      this.error = 'Solo puedes cambiar la contraseña de tu propio usuario';
+      return;
+    }
+    if (this.usuarioForm.invalid) {
+      this.usuarioForm.markAllAsTouched();
+      this.error = 'Ingresa una contraseña de al menos 6 caracteres';
+      return;
+    }
+
+    const password = String(this.usuarioForm.get('password')?.value ?? '');
+    if (!await this.dialogs.confirm('¿Deseas cambiar la contraseña de tu usuario?', 'Confirmar acción', 'success')) return;
+
+    this.guardandoUsuario = true;
+    this.error = '';
+    this.mensaje = '';
+    this.usuariosService.cambiarMiContraseña(password).subscribe({
+      next: () => {
+        this.guardandoUsuario = false;
+        this.tipoMensaje = 'success';
+        this.mensaje = 'Contraseña actualizada correctamente';
+        this.mostrarFormulario = false;
+        this.limpiarFormulario();
+        this.changeDetectorRef.markForCheck();
+      },
+      error: (respuesta: HttpErrorResponse) => {
+        this.guardandoUsuario = false;
+        const detalle = respuesta.error as { error?: string; message?: string } | null;
+        this.error = detalle?.error ?? detalle?.message ?? 'No se pudo actualizar la contraseña';
+        this.changeDetectorRef.markForCheck();
+      },
+    });
   }
-
-  const nombreCompleto = String(this.usuarioForm.get('full_name')?.value ?? '').trim();
-  const password = String(this.usuarioForm.get('password')?.value ?? '');
-  const confirmacion = password
-    ? `¿Deseas guardar los cambios del usuario ${usuario.UserName}, incluida la nueva contraseña?`
-    : `¿Deseas actualizar el nombre completo de ${usuario.UserName}?`;
-  if (!await this.dialogs.confirm(confirmacion)) {
-    return;
-  }
-
-  const datos: { Nombre_Completo: string; password?: string } = {
-    Nombre_Completo: nombreCompleto,
-  };
-  if (password) {
-    datos.password = password;
-  }
-
-  this.guardandoUsuario = true;
-  this.error = '';
-  this.mensaje = '';
-  this.usuariosService.actualizarPerfil(usuario.UserName, datos).subscribe({
-    next: (respuesta) => {
-      this.guardandoUsuario = false;
-      this.tipoMensaje = 'warning';
-      this.mensaje = password
-        ? 'Nombre completo y contraseña actualizados correctamente'
-        : 'Nombre completo actualizado correctamente';
-      if (respuesta.data) {
-        this.usuarios = this.usuarios.map((actual) =>
-          actual.Id === respuesta.data?.Id ? respuesta.data : actual
-        );
-      }
-      this.cargarUsuarios();
-      this.mostrarFormulario = false;
-      this.limpiarFormulario();
-      this.error = '';
-      this.changeDetectorRef.markForCheck();
-    },
-    error: (respuesta: HttpErrorResponse) => {
-      this.guardandoUsuario = false;
-      const detalle = respuesta.error as { error?: string; message?: string } | null;
-      this.error = detalle?.error ?? detalle?.message ?? 'No se pudieron actualizar los datos del usuario';
-      this.changeDetectorRef.markForCheck();
-    },
-  });
-}
 
 cancelarFormulario(): void {
   this.mostrarFormulario = false;
@@ -218,6 +268,7 @@ cancelarFormulario(): void {
 
 private limpiarFormulario(): void {
   this.usuarioEnEdicion = null;
+    this.tipoEdicionUsuario = null;
   this.mostrarPassword = false;
   this.guardandoUsuario = false;
   this.usuarioForm.enable();
@@ -225,5 +276,5 @@ private limpiarFormulario(): void {
   this.usuarioForm.get('password')?.setValidators([Validators.required, Validators.minLength(6)]);
   this.usuarioForm.get('password')?.updateValueAndValidity();
 }
- 
-}
+
+ }

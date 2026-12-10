@@ -16,11 +16,14 @@ export class TiposEquipoService {
         );
     }
 
-    crear(nombre: string): Observable<ApiResponse<TipoEquipo>> {
-        return this.http.post<ApiResponse<TipoEquipo>>('/api/tipo_equipos/', { Nombre_Tipo_Equipo: nombre });
+    crear(nombre: string, categoria: TipoEquipo['Categoria'] = 'EQUIPMENT'): Observable<ApiResponse<TipoEquipo>> {
+        return this.http.post<ApiResponse<TipoEquipo>>('/api/tipo_equipos/', { Nombre_Tipo_Equipo: nombre, Categoria: categoria });
     }
-    actualizar(id: number, nombre: string): Observable<ApiResponse<TipoEquipo>> {
-        return this.http.put<ApiResponse<TipoEquipo>>(`/api/tipo_equipos/${id}`, { Nombre_Tipo_Equipo: nombre });
+    actualizar(id: number, nombre: string, categoria: TipoEquipo['Categoria'] = 'EQUIPMENT'): Observable<ApiResponse<TipoEquipo>> {
+        return this.http.put<ApiResponse<TipoEquipo>>(`/api/tipo_equipos/${id}`, { Nombre_Tipo_Equipo: nombre, Categoria: categoria });
+    }
+    cambiarVisibilidadModelos(id: number, mostrar: boolean): Observable<ApiResponse<TipoEquipo>> {
+        return this.http.put<ApiResponse<TipoEquipo>>(`/api/tipo_equipos/${id}/modelos`, { mostrar });
     }
     eliminar(id: number): Observable<ApiResponse<void>> {
         return this.http.delete<ApiResponse<void>>(`/api/tipo_equipos/${id}`);

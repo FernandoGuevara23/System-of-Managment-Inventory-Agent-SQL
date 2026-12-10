@@ -40,7 +40,7 @@
     </div>
     <div class="toolbar">
       <label class="search-box" for="buscar-scrap">
-        <span class="search-input-wrap"><span class="search-icon" aria-hidden="true"></span><input id="buscar-scrap" type="search" [formControl]="busqueda" placeholder="Service Tag, hostname, modelo o empleado..."></span>
+        <span class="search-input-wrap"><span class="search-icon" aria-hidden="true"></span><input id="buscar-scrap" type="search" appSearchClear [formControl]="busqueda" placeholder="Service Tag, hostname, modelo o empleado..."></span>
       </label>
       <button class="select-all" type="button" [disabled]="!equiposFiltrados().length" (click)="seleccionarTodos()">
         <span class="selection-mark" aria-hidden="true">{{ todosVisiblesSeleccionados() ? '−' : '+' }}</span>

@@ -13,19 +13,64 @@
   font-family: Helvetica, Arial, sans-serif;
 }
 
-.history-pagination,
-.cards-pagination {
+.history-pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 16px;
   border-top: 1px solid #e8eef2;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 12px;
+  background: #f8faf9;
+  padding: 10px 16px;
 }
 
-.history-pagination button:disabled {
+.pagination-range {
+  color: var(--accent-dark);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pagination-page {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pagination-button {
+  min-width: 88px;
+  min-height: 36px;
+  border: 1px solid #cce4d8;
+  border-radius: 8px;
+  background: #edf8f3;
+  color: var(--accent-dark);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 10px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.pagination-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #e1f2e9;
+}
+
+.pagination-button:focus-visible {
+  outline: 3px solid rgb(36 131 101 / 25%);
+  outline-offset: 2px;
+}
+
+.pagination-button:disabled {
   cursor: not-allowed;
   opacity: .55;
 }
@@ -249,6 +294,30 @@
   background: linear-gradient(110deg, #fff, #f8fbf9);
 }
 
+:host-context(html[data-theme="dark"]) .history-pagination {
+  border-color: #34445d;
+  background: #1b2b3e;
+}
+
+:host-context(html[data-theme="dark"]) .pagination-range {
+  color: #8bd5b2;
+}
+
+:host-context(html[data-theme="dark"]) .pagination-page {
+  color: #d5e0ee;
+}
+
+:host-context(html[data-theme="dark"]) .pagination-button {
+  border-color: #35634f;
+  background: #1d3b34;
+  color: #8bd5b2;
+}
+
+:host-context(html[data-theme="dark"]) .pagination-button:hover:not(:disabled) {
+  border-color: #70c4a0;
+  background: #23483e;
+}
+
 .section-kicker {
   margin-bottom: 3px;
   font-size: 9px;
@@ -336,6 +405,10 @@
   min-width: 150px;
   color: var(--ink) !important;
   font-weight: 700;
+}
+
+.user-cell.system-actor {
+  color: #15803d !important;
 }
 
 .module-badge {
@@ -516,6 +589,23 @@
   .history-heading {
     align-items: flex-start;
     padding: 13px;
+  }
+
+  .history-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+    padding: 11px 12px;
+  }
+
+  .pagination-controls {
+    width: 100%;
+    justify-content: space-between;
+    gap: 7px;
+  }
+
+  .pagination-button {
+    min-width: 0;
   }
 
   .historial-table {

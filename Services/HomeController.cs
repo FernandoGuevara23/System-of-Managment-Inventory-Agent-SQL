@@ -7,6 +7,7 @@ namespace TRG2._0_VNET.Services
     public sealed class AuditoriaService(InventarioDbContext db)
     {
         public void RegistrarMovimiento(
+            string modulo,
             string etiqueta,
             string accion,
             string detalle,
@@ -16,6 +17,7 @@ namespace TRG2._0_VNET.Services
         {
             db.Movimientos_Equipos.Add(new Movimientos_Equipo
             {
+                Modulo = modulo,
                 Service_Tag = etiqueta,
                 Accion = accion,
                 Detalle = detalle,

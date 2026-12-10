@@ -10,11 +10,12 @@ import { lucideHistory as remixHistoryLine,
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { aspectsDashboard } from '@ng-icons/ux-aspects';
 import { DialogService } from '../../../../shared/services/dialog.service';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 
 @Component({
   selector: 'app-produccion',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent, SearchClearDirective],
   templateUrl: './produccion.component.html',
   styleUrl: '../scrap/scrap.component.css',
   viewProviders: [provideIcons({ remixHistoryLine, aspectsDashboard })]

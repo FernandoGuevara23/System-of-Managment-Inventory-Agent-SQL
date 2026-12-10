@@ -33,7 +33,7 @@ public sealed class UsuarioRepository(InventarioDbContext db) : IUsuarioReposito
 
     public async Task<(int Status, string Message)> DeleteAsync(int id, int currentId)
     {
-        // Serialize administrator deletions, including validation of the current account.
+      
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var usuarios = await db.Administradors
             .FromSqlRaw("SELECT * FROM dbo.Administrador WITH (UPDLOCK, HOLDLOCK)").ToListAsync();

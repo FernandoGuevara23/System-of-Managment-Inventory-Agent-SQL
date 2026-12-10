@@ -5,6 +5,7 @@ export interface Equipo {
   Payroll: number | null;
   Tipo_Equipo: string;
   Tipo_Equipo_Id?: number | null;
+  Tipo_Equipo_Categoria?: 'EQUIPMENT' | 'CELLPHONE' | null;
   Marca: string;
   Modelo: string;
   IMEI?: string;
@@ -24,9 +25,15 @@ export interface Equipo {
   Empleado?: {
     Payroll: number;
     Full_Name: string;
+    Foto_URL?: string | null;
   };
   Fecha_Creacion?: Date;
 }
+
+export const CAMPOS_TEXTO_EQUIPO = [
+  'Service_Tag', 'Hostname', 'MAC', 'Marca', 'Modelo', 'IMEI', 'MQ_Asset',
+  'Accesorios', 'Location', 'Comments', 'Account', 'Apple_ID'
+] as const;
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -45,7 +52,7 @@ export interface EquiposQuery {
   page: number;
   page_size: number;
   q?: string;
-  view?: 'todos' | 'disponibles' | 'asignados' | 'proyectos';
+  view?: 'todos' | 'disponibles' | 'asignados' | 'prestados' | 'proyectos';
   category?: string;
   carta_filter?: 'TODOS' | 'INDIVIDUAL' | 'COMPARTIDA' | 'SIN_ENVIAR';
 }
@@ -63,6 +70,7 @@ export interface EquiposResponse extends ApiResponse<Equipo[]> {
     total: number;
     disponibles: number;
     asignados: number;
+    prestados: number;
     con_proyecto: number;
   };
 }
@@ -99,6 +107,7 @@ export interface EquipoLiberado {
 
 export interface MovimientoEquipo {
   Id: number;
+  Modulo?: string | null;
   Service_Tag: string;
   Hostname: string | null;
   Accion: string;
@@ -150,4 +159,53 @@ export interface ModelosEquiposDashboard {
     optiplex: ModeloEquipoHostname;
     precision: ModeloEquipoHostname;
   };
+}
+
+export interface SerieHostnameInventario {
+  prefijo: string;
+  ultimo: string;
+  siguiente: string | null;
+  cantidad: number;
+  inicia_consecutivo?: boolean;
+  hostname_base?: string | null;
+}
+
+export interface ModeloInventarioResumen {
+  clave: string;
+  modelo: string;
+  marca: string;
+  cantidad: number;
+  disponibles: number;
+  asignados: number;
+  sin_hostname: number;
+  sin_consecutivo: number;
+  series: SerieHostnameInventario[];
+}
+
+export interface TipoInventarioResumen {
+  clave: string;
+  tipo: string;
+  cantidad: number;
+  modelos: ModeloInventarioResumen[];
+}
+
+export interface ResumenModelosInventario {
+  totales: { equipos: number; modelos: number; tipos: number; disponibles: number; asignados: number };
+  tipos: TipoInventarioResumen[];
+}
+
+export interface EquipoInventarioModelo {
+  service_tag: string;
+  hostname: string | null;
+  tipo: string;
+  marca: string;
+  modelo: string;
+  estado: string;
+  mac: string | null;
+  ubicacion: string | null;
+  mq_asset: string | null;
+  payroll: number | null;
+  empleado: string | null;
+  proyecto: string | null;
+  fecha_creacion: string;
 }

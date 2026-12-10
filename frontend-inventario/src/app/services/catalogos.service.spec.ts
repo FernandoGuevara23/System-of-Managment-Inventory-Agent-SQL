@@ -46,12 +46,12 @@ describe('Catálogos: contratos Flask/.NET', () => {
     service.crear('Laptop').subscribe();
     const create = http.expectOne('/api/tipo_equipos/');
     expect(create.request.method).toBe('POST');
-    expect(create.request.body).toEqual({ Nombre_Tipo_Equipo: 'Laptop' });
-    create.flush({ success: true, data: { Id: 1, Nombre_Tipo_Equipo: 'Laptop' } });
+    expect(create.request.body).toEqual({ Nombre_Tipo_Equipo: 'Laptop', Categoria: 'EQUIPMENT' });
+    create.flush({ success: true, data: { Id: 1, Nombre_Tipo_Equipo: 'Laptop', Categoria: 'EQUIPMENT' } });
     service.actualizar(1, 'Portátil').subscribe();
     const edit = http.expectOne('/api/tipo_equipos/1');
     expect(edit.request.method).toBe('PUT');
-    expect(edit.request.body).toEqual({ Nombre_Tipo_Equipo: 'Portátil' });
+    expect(edit.request.body).toEqual({ Nombre_Tipo_Equipo: 'Portátil', Categoria: 'EQUIPMENT' });
     edit.flush({ success: true });
     service.eliminar(1).subscribe();
     const remove = http.expectOne('/api/tipo_equipos/1');

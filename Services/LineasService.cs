@@ -23,9 +23,19 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
     }
     internal async Task<string> NormalizePhone(string value, string? except = null)
     {
+        if (value.Any(c => !char.IsAsciiDigit(c) && !char.IsWhiteSpace(c) && !"()+./:-".Contains(c)))
+            throw new EquipoValidationException("El número de teléfono debe contener exactamente 10 dígitos.");
         var digits = new string(value.Where(c => c >= '0' && c <= '9').ToArray());
         if (digits.Length != 10) throw new EquipoValidationException("El número de teléfono debe tener exactamente 10 dígitos.");
         return await equipment.PhoneNumber(digits, except);
+    }
+    private static string ValidateAccount(string account)
+    {
+        var value = account.Trim();
+        if (value.Length == 0 || value.Any(c => !char.IsAsciiDigit(c)))
+            throw new EquipoValidationException("La cuenta sólo puede contener números.");
+        if (value.Length > 100) throw new EquipoValidationException("La cuenta no puede exceder 100 caracteres.");
+        return value;
     }
     private async Task ValidateUniqueAccount(string account, string exceptTag)
     {
@@ -33,7 +43,7 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
         if (await db.Telefonos.AnyAsync(x => x.Service_Tag != exceptTag && x.Account != null && x.Account.Trim().ToLower() == key))
             throw new EquipoValidationException($"La cuenta '{account.Trim()}' ya está registrada en otra línea.", 409);
     }
-    private IQueryable<Equipo> Phones() => equipment.Query.Where(e => e.Tipo_Equipo.Trim().ToLower().Contains("telefono") || e.Tipo_Equipo.Trim().ToLower().Contains("teléfono") || e.Tipo_Equipo.Trim().ToLower().Contains("celular") || e.Tipo_Equipo.Trim().ToLower().Contains("smartphone") || e.Tipo_Equipo.Trim().ToLower().Contains("iphone"));
+    private IQueryable<Equipo> Phones() => equipment.Query.Where(e => e.Tipo_EquipoNavigation != null && e.Tipo_EquipoNavigation.Categoria == EquiposService.CellphoneCategory);
     public async Task<object> Dto(string tag)
     {
         var p = await db.Telefonos.AsNoTracking().SingleAsync(x => x.Service_Tag == tag);
@@ -46,8 +56,9 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
         return new Dictionary<string, object?> { ["Service_Tag"] = p.Service_Tag, ["Numero_Telefono"] = p.Numero_Telefono, ["Account"] = p.Account, ["Total_cuenta"] = p.Total_cuenta,
             ["Estado"] = !active ? "Sin equipo" : state.Equals("sin equipo", StringComparison.OrdinalIgnoreCase) ? "Suspendida" : state == "" ? "Activa" : state,
             ["Estado_Linea"] = new[] { "suspendida", "sin equipo" }.Contains(state.ToLowerInvariant()) ? "Suspendida" : "Activa",
-            ["Usuario"] = active ? e?.PayrollNavigation?.Full_Name : null, ["Payroll"] = active ? e?.Payroll : null,
-            ["CC"] = active ? e?.PayrollNavigation?.CC : null, ["Equipo_En_Inventario"] = active };
+            ["Marca"] = e?.Marca, ["Modelo"] = e?.Modelo,
+            ["Usuario"] = active ? e?.PayrollNavigation?.Full_Name : null, ["Foto_URL"] = active ? e?.PayrollNavigation?.Foto_URL : null, ["Payroll"] = active ? e?.Payroll : null,
+            ["CC"] = active ? e?.PayrollNavigation?.CC : null, ["Equipo_En_Inventario"] = active, ["Equipo_Registrado"] = e != null };
     }
     public async Task<object[]> List(string? search = null)
     {
@@ -56,7 +67,7 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = "%" + search.Trim().ToLowerInvariant() + "%";
-            query = query.Where(p => EF.Functions.Like(p.Service_Tag.ToLower(), pattern) || EF.Functions.Like(p.Numero_Telefono!.ToLower(), pattern) || EF.Functions.Like(p.Account!.ToLower(), pattern) || db.Equipos.Any(e => e.Service_Tag == p.Service_Tag && e.PayrollNavigation != null && (EF.Functions.Like(e.PayrollNavigation.Full_Name!.ToLower(), pattern) || EF.Functions.Like(e.PayrollNavigation.Payroll.ToString(), pattern))));
+            query = query.Where(p => EF.Functions.Like(p.Service_Tag.ToLower(), pattern) || EF.Functions.Like(p.Numero_Telefono!.ToLower(), pattern) || EF.Functions.Like(p.Account!.ToLower(), pattern) || db.Equipos.Any(e => e.Service_Tag == p.Service_Tag && (EF.Functions.Like(e.Marca.ToLower(), pattern) || EF.Functions.Like(e.Modelo.ToLower(), pattern) || e.PayrollNavigation != null && (EF.Functions.Like(e.PayrollNavigation.Full_Name!.ToLower(), pattern) || EF.Functions.Like(e.PayrollNavigation.Payroll.ToString(), pattern)))));
         }
         if (search != null) query = query.OrderBy(p => p.Service_Tag).Take(20);
         var rows = await query.ToListAsync(); var tags = rows.Select(x => x.Service_Tag).ToArray();
@@ -73,22 +84,23 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
     public async Task Get(string tag)
     {
         var p = await db.Telefonos.FindAsync(tag); var e = await db.Equipos.FindAsync(tag);
-        if (p == null || e != null && !EquiposService.PhoneType(e.Tipo_Equipo)) throw new EquipoValidationException(NotFound, 404);
+        if (p == null || e != null && !await equipment.IsCellphone(e)) throw new EquipoValidationException(NotFound, 404);
     }
     public async Task Create(string tag, string account, string number, string? total, string? actor)
     {
         var amount = Total(total);
         if (string.IsNullOrWhiteSpace(tag) || string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(number)) throw new EquipoValidationException("Para registrar una línea se requieren Service Tag, Account, número de teléfono y total de cuenta.");
+        account = ValidateAccount(account);
         var e = await db.Equipos.FindAsync(tag) ?? throw new EquipoValidationException("El Service Tag especificado no existe en los equipos.");
-        if (!EquiposService.PhoneType(e.Tipo_Equipo)) throw new EquipoValidationException("El equipo indicado no es un teléfono.");
+        if (!await equipment.IsCellphone(e)) throw new EquipoValidationException("El equipo indicado no está clasificado como CELLPHONE.");
         if (!InInventory(e)) throw new EquipoValidationException("No se puede registrar una línea en un equipo fuera de servicio.");
         await equipment.CheckCc(e.Payroll); number = await NormalizePhone(number, tag);
         var p = await db.Telefonos.FindAsync(tag);
         if (Complete(p)) throw new EquipoValidationException("Este equipo ya tiene una línea telefónica asociada.");
         await ValidateUniqueAccount(account, tag);
         if (p == null) { p = new Telefono { Service_Tag = tag, Estado = "Activa" }; db.Telefonos.Add(p); }
-        p.Numero_Telefono = number; p.Account = account.Trim(); p.Total_cuenta = amount; equipment.ValidateLengths(p);
-        equipment.Movement(e, "CREACION", $"Línea creada para equipo {tag}: {account}", null, e.Payroll, actor);
+        p.Numero_Telefono = number; p.Account = account; p.Total_cuenta = amount; equipment.ValidateLengths(p);
+        equipment.Movement(e, "CREACION", $"Línea creada para equipo {tag}: {account}", null, e.Payroll, actor, ModulosHistorial.Lineas);
         await db.SaveChangesAsync();
     }
     public async Task<string> Update(string tag, string? target, string? account, string? number, string? total, string? state, string? actor)
@@ -96,11 +108,16 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
         var source = await db.Telefonos.FindAsync(tag) ?? throw new EquipoValidationException(NotFound, 404);
         target = (string.IsNullOrEmpty(target) ? tag : target).Trim();
         if (target == "") throw new EquipoValidationException("Selecciona un equipo destino para la línea.");
-        var e = await db.Equipos.FindAsync(target) ?? throw new EquipoValidationException("El equipo destino no existe.");
-        if (!EquiposService.PhoneType(e.Tipo_Equipo)) throw new EquipoValidationException("El equipo destino no es un teléfono.");
-        if (!InInventory(e)) throw new EquipoValidationException("El equipo destino está fuera de servicio.");
-        await equipment.CheckCc(e.Payroll); var amount = Total(total);
+        var e = await db.Equipos.FindAsync(target);
+        if (target != tag)
+        {
+            if (e == null) throw new EquipoValidationException("El equipo destino no existe.");
+            if (!await equipment.IsCellphone(e)) throw new EquipoValidationException("El equipo destino no está clasificado como CELLPHONE.");
+            if (!InInventory(e)) throw new EquipoValidationException("El equipo destino está fuera de servicio.");
+        }
+        var amount = Total(total);
         if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(number)) throw new EquipoValidationException("La línea debe conservar Service Tag, Account, número de teléfono y total de cuenta.");
+        account = ValidateAccount(account);
         number = await NormalizePhone(number, tag);
         await ValidateUniqueAccount(account, tag);
         var normalized = (state ?? (string.IsNullOrEmpty(source.Estado) ? "Activa" : source.Estado)).Trim();
@@ -117,9 +134,10 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
             db.Telefonos.Remove(source); await db.SaveChangesAsync();
             if (destination == null) { destination = new Telefono { Service_Tag = target, Apple_ID = apple, Password_apple = password, Estado = normalized }; db.Telefonos.Add(destination); }
         }
-        destination!.Numero_Telefono = number; destination.Account = account.Trim(); destination.Total_cuenta = amount; destination.Estado = normalized;
+        destination!.Numero_Telefono = number; destination.Account = account; destination.Total_cuenta = amount; destination.Estado = normalized;
         equipment.ValidateLengths(destination);
-        equipment.Movement(e, "ACTUALIZACION", $"Línea modificada para equipo {target}: {account}", e.Payroll, e.Payroll, actor);
+        var movementEquipment = e ?? new Equipo { Service_Tag = target };
+        equipment.Movement(movementEquipment, "ACTUALIZACION", $"Línea modificada para equipo {target}: {account}", e?.Payroll, e?.Payroll, actor, ModulosHistorial.Lineas);
         await db.SaveChangesAsync(); await transaction.CommitAsync(); return target;
     }
     public async Task Transfer(string origin, string target, string? actor)
@@ -129,7 +147,7 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
         var e = await db.Equipos.FindAsync(target) ?? throw new EquipoValidationException("El equipo destino no existe.");
         if (origin == target) throw new EquipoValidationException("No puedes transferir la línea al mismo equipo.");
         if (!InInventory(e)) throw new EquipoValidationException("El equipo destino está fuera de servicio.");
-        if (!EquiposService.PhoneType(e.Tipo_Equipo)) throw new EquipoValidationException("El equipo destino no es un teléfono.");
+        if (!await equipment.IsCellphone(e)) throw new EquipoValidationException("El equipo destino no está clasificado como CELLPHONE.");
         await equipment.CheckCc(e.Payroll);
         var destination = await db.Telefonos.FindAsync(target);
         if (HasData(destination)) throw new EquipoValidationException("El equipo destino ya tiene una línea telefónica asociada.");
@@ -142,15 +160,15 @@ public sealed class LineasService(InventarioDbContext db, EquiposService equipme
         if (destination == null) { destination = new Telefono { Service_Tag = target }; db.Telefonos.Add(destination); }
         destination.Numero_Telefono = number; destination.Account = account; destination.Total_cuenta = amount; destination.Apple_ID = apple; destination.Password_apple = password; destination.Estado = state;
         var original = await db.Equipos.FindAsync(origin); actor = string.IsNullOrEmpty(actor) ? "Sistema" : actor.Trim();
-        equipment.Movement(original ?? new Equipo { Service_Tag = origin }, "Cambio de línea", $"{actor}: Información telefónica transferida desde este equipo hacia {target}. La asignación del equipo no cambió.", original?.Payroll, original?.Payroll, actor);
-        equipment.Movement(e, "Cambio de línea", $"{actor}: Información telefónica recibida desde {origin}. La asignación del equipo no cambió.", e.Payroll, e.Payroll, actor);
+        equipment.Movement(original ?? new Equipo { Service_Tag = origin }, "Cambio de línea", $"{actor}: Información telefónica transferida desde este equipo hacia {target}. La asignación del equipo no cambió.", original?.Payroll, original?.Payroll, actor, ModulosHistorial.Lineas);
+        equipment.Movement(e, "Cambio de línea", $"{actor}: Información telefónica recibida desde {origin}. La asignación del equipo no cambió.", e.Payroll, e.Payroll, actor, ModulosHistorial.Lineas);
         await db.SaveChangesAsync(); await transaction.CommitAsync();
     }
     public async Task Delete(string tag, string? actor)
     {
         var p = await db.Telefonos.FindAsync(tag); var e = await db.Equipos.FindAsync(tag);
-        if (!Complete(p) || e != null && !EquiposService.PhoneType(e.Tipo_Equipo)) throw new EquipoValidationException(NotFound, 404);
-        equipment.Movement(e ?? new Equipo { Service_Tag = tag }, "ELIMINACION_LINEA", $"Línea eliminada del equipo {tag}", e?.Payroll, null, string.IsNullOrEmpty(actor) ? "Sistema" : actor);
+        if (!Complete(p) || e != null && !await equipment.IsCellphone(e)) throw new EquipoValidationException(NotFound, 404);
+        equipment.Movement(e ?? new Equipo { Service_Tag = tag }, "ELIMINACION_LINEA", $"Línea eliminada del equipo {tag}", e?.Payroll, null, string.IsNullOrEmpty(actor) ? "Sistema" : actor, ModulosHistorial.Lineas);
         db.Telefonos.Remove(p!); await db.SaveChangesAsync();
     }
 }

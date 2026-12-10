@@ -28,8 +28,11 @@
 
 .dialog-card--success { border-top-color: #22a06b; }
 .dialog-card--error { border-top-color: #dc2626; }
-.dialog-card--warning { border-top-color: #eab308; }
+.dialog-card--warning { border-top-color: #d92d20; }
 .dialog-card--orange { border-top-color: #f97316; }
+.dialog-card--warning .dialog-icon { background: #fee4e2; color: #b42318; }
+.dialog-card--warning .dialog-button--primary { background: #b42318; }
+.dialog-card--warning .dialog-button--primary:hover:not(:disabled) { background: #912018; }
 
 .dialog-header {
   display: flex;
@@ -59,7 +62,7 @@
 
 .dialog-card--success .dialog-icon { background: #dcfce7; color: #166534; }
 .dialog-card--error .dialog-icon { background: #fee2e2; color: #991b1b; }
-.dialog-card--warning .dialog-icon { background: #fef3c7; color: #92400e; }
+
 .dialog-card--orange .dialog-icon { background: #ffedd5; color: #9a3412; }
 
 .dialog-close {
@@ -85,7 +88,10 @@
 
 .dialog-body textarea {
   display: block;
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 5rem;
   margin-top: 0.9rem;
   resize: vertical;
@@ -99,7 +105,7 @@
 .dialog-body textarea:focus-visible,
 .dialog-button:focus-visible,
 .dialog-close:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid #248365;
   outline-offset: 2px;
 }
 
@@ -144,3 +150,38 @@
 @media (prefers-reduced-motion: reduce) {
   .dialog-card { animation: none; }
 }
+
+.dialog-card--warning .dialog-body textarea:focus-visible,
+.dialog-card--warning .dialog-button:focus-visible,
+.dialog-card--warning .dialog-close:focus-visible {
+  outline-color: #b42318;
+}
+.dialog-card--warning .dialog-body textarea:focus-visible {
+  border-color: #b42318;
+}
+
+:host-context(html[data-theme="dark"]) .dialog-backdrop { background: rgb(2 6 23 / 76%); }
+:host-context(html[data-theme="dark"]) .dialog-card { border-color: #34445d; background: #172337; color: #e2e8f0; }
+:host-context(html[data-theme="dark"]) .dialog-header { border-color: #34445d; }
+:host-context(html[data-theme="dark"]) .dialog-close { color: #a5b4cc; }
+:host-context(html[data-theme="dark"]) .dialog-icon { background: #253b60; color: #b9c9ff; }
+:host-context(html[data-theme="dark"]) .dialog-card--success .dialog-icon { background: #164b38; color: #9ce4bd; }
+:host-context(html[data-theme="dark"]) .dialog-card--error .dialog-icon,
+:host-context(html[data-theme="dark"]) .dialog-card--warning .dialog-icon { background: #4a2427; color: #ffb4ad; }
+:host-context(html[data-theme="dark"]) .dialog-card--orange .dialog-icon { background: #4b321b; color: #ffd19a; }
+:host-context(html[data-theme="dark"]) .dialog-body textarea { border-color: #405475; background: #0f172a; color: #e2e8f0; caret-color: #e2e8f0; }
+:host-context(html[data-theme="dark"]) .dialog-body textarea::placeholder { color: #94a3b8; opacity: 1; }
+:host-context(html[data-theme="dark"]) .dialog-button--secondary { border-color: #405475; background: #1d2c42; color: #e2e8f0; }
+:host-context(html[data-theme="dark"]) .dialog-card--success .dialog-button--primary { background: #248365; color: #fff; }
+:host-context(html[data-theme="dark"]) .dialog-card--success .dialog-button--primary:hover:not(:disabled) { background: #2b9b75; }
+:host-context(html[data-theme="dark"]) .dialog-card--warning .dialog-button--primary { background: #b42318; color: #fff; }
+:host-context(html[data-theme="dark"]) .dialog-card--warning .dialog-button--primary:hover:not(:disabled) { background: #d04438; }
+:host-context(html[data-theme="dark"]) .dialog-card--error .dialog-button--primary { background: #b42318; color: #fff; }
+:host-context(html[data-theme="dark"]) .dialog-card--orange .dialog-button--primary { background: #c85c16; color: #fff; }
+:host-context(html[data-theme="dark"]) .dialog-body textarea:focus-visible,
+:host-context(html[data-theme="dark"]) .dialog-button:focus-visible,
+:host-context(html[data-theme="dark"]) .dialog-close:focus-visible { outline-color: #55c99a; }
+:host-context(html[data-theme="dark"]) .dialog-card--warning .dialog-body textarea:focus-visible,
+:host-context(html[data-theme="dark"]) .dialog-card--warning .dialog-button:focus-visible,
+:host-context(html[data-theme="dark"]) .dialog-card--warning .dialog-close:focus-visible { outline-color: #ff8178; }
+:host-context(html[data-theme="dark"]) .dialog-card--warning .dialog-body textarea:focus-visible { border-color: #ff8178; }

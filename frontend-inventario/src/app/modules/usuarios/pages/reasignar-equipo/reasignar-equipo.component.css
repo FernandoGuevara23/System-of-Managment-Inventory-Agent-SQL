@@ -20,7 +20,7 @@
   max-height: min(820px, calc(100dvh - 40px));
   overflow: auto;
   border: 1px solid #dce5ed;
-  border-radius: 16px;
+  border-radius: 18px;
   background: #f7f9fc;
   box-shadow: 0 24px 70px rgb(16 33 62 / 28%);
   color: #10213e;
@@ -49,7 +49,7 @@
   gap: 16px;
   margin: -22px -22px 16px;
   border-radius: 16px 16px 0 0;
-  background: linear-gradient(120deg, #17466a, #176b65);
+  background: linear-gradient(120deg, #17694f, #248365);
   color: #fff;
   padding: 20px 22px;
 }
@@ -102,21 +102,21 @@
 .section-heading h2 {
   margin: 0;
   color: #10213e;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .section-heading p {
   margin: 4px 0 0;
   color: #64748b;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
 .selection-summary,
 .current-owner,
 .destination-section {
-  margin-top: 12px;
+  margin-top: 14px;
   border: 1px solid #dce5ed;
   border-radius: 12px;
   background: #fff;
@@ -151,7 +151,7 @@
   flex-direction: column;
   gap: 4px;
   border: 1px solid #cfe4d8;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
   color: #10213e;
   padding: 11px 12px;
@@ -176,6 +176,7 @@
 
 .device-picked {
   margin-top: 10px;
+  padding: 13px;
 }
 
 .device-picked strong,
@@ -202,13 +203,14 @@
   align-items: center;
   gap: 4px 12px;
   border-color: #cfe4d8;
-  background: #f5faf7;
+  background: #eff8f2;
+  padding: 15px;
 }
 
 .current-owner > span {
   grid-column: 1 / -1;
   color: #526178;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -234,7 +236,7 @@
   border-radius: 9px;
   background: #fff9e8;
   color: #765407;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   padding: 10px 12px;
 }
@@ -257,7 +259,7 @@
 
 .reasignacion-modal input[type="search"] {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   outline: none;
@@ -290,7 +292,7 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 58px;
+  min-height: 62px;
   align-items: center;
   gap: 10px;
   border: 1px solid #e1e8ef;
@@ -316,9 +318,9 @@
 
 .employee-avatar {
   display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   place-items: center;
   border-radius: 50%;
   background: #e8f3ec;
@@ -338,7 +340,7 @@
 .employee-option small {
   overflow: hidden;
   color: #64748b;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -381,7 +383,7 @@
   justify-content: flex-end;
   gap: 9px;
   margin: 15px -22px -22px;
-  border-top: 1px solid #e1e8ef;
+  border-top: 1px solid #dce5ed;
   background: rgb(255 255 255 / 96%);
   padding: 13px 22px;
   backdrop-filter: blur(8px);
@@ -389,7 +391,7 @@
 
 .btn-primary,
 .btn-secondary {
-  min-height: 40px;
+  min-height: 42px;
   border-radius: 8px;
   cursor: pointer;
   font: inherit;
@@ -452,7 +454,7 @@
   .reasignacion-modal {
     width: 100%;
     max-height: min(90dvh, 760px);
-    border-radius: 15px 15px 11px 11px;
+    border-radius: 18px 18px 12px 12px;
     padding: 16px;
   }
 
@@ -480,6 +482,58 @@
     margin: 13px -16px -16px;
     padding: 11px 16px;
   }
+}
+
+:host-context(html[data-theme="dark"]) .device-picked,
+:host-context(html[data-theme="dark"]) .current-owner {
+  border-color: #3c6658;
+  background: #1b342f;
+  color: #e2e8f0;
+}
+
+:host-context(html[data-theme="dark"]) :is(.device-picked strong, .device-picked span, .device-picked small, .current-owner strong, .current-owner small, .current-owner > span) {
+  color: #d5e0ee;
+}
+
+:host-context(html[data-theme="dark"]) .employee-avatar {
+  background: #173c32;
+  color: #b6e3cf;
+}
+
+:host-context(html[data-theme="dark"]) .device-option.selected,
+:host-context(html[data-theme="dark"]) .employee-option.selected {
+  border-color: #4d9675 !important;
+  background: #1b342f !important;
+}
+
+:host-context(html[data-theme="dark"]) .pill {
+  border-color: #3c6658;
+  background: #1b342f;
+  color: #b6e3cf;
+}
+
+:host-context(html[data-theme="dark"]) .carta-warning {
+  border-color: #735a2d;
+  background: #302719;
+  color: #f2d394;
+}
+
+:host-context(html[data-theme="dark"]) .carta-warning-error,
+:host-context(html[data-theme="dark"]) .empty-message {
+  border-color: #7f3434;
+  background: #451a1a;
+  color: #fecaca;
+}
+
+:host-context(html[data-theme="dark"]) .modal-loading p {
+  border-color: #34445d;
+  background: #172337;
+  color: #d5e0ee;
+}
+
+:host-context(html[data-theme="dark"]) .reasignacion-actions {
+  border-color: #34445d;
+  background: rgb(17 28 46 / 96%);
 }
 
 @media (max-width: 380px) {

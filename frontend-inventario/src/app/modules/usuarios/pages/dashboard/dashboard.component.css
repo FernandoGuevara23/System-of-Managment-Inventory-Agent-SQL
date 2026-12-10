@@ -1,9 +1,9 @@
 :host {
-  --ink: #10213e;
-  --muted: #64748b;
-  --line: #e1e8f0;
-  --surface: #fff;
-  --accent: #248365;
+  --ink: var(--color-text, #10213e);
+  --muted: var(--color-text-muted, #64748b);
+  --line: var(--color-border, #e1e8f0);
+  --surface: var(--color-surface, #fff);
+  --accent: var(--color-brand, #248365);
   display: block;
   min-height: 100%;
 }
@@ -15,7 +15,7 @@
 .dashboard-page {
   min-height: 100%;
   padding: var(--page-top) var(--page-gutter) 40px;
-  background: #f4f7fb;
+  background: var(--color-canvas, #f4f7fb);
   color: var(--ink);
 }
 
@@ -33,7 +33,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .header-eyebrow {
@@ -73,7 +73,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 .section-heading h2,
@@ -95,27 +95,28 @@
 }
 
 .section-heading p {
-  text-align: right;
+  margin-top: 4px;
+  text-align: left;
 }
 
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
-  gap: clamp(8px, 1vw, 12px);
+  gap: clamp(10px, 1vw, 16px);
 }
 
 .kpi-card {
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 128px;
+  min-height: 136px;
   flex-direction: column;
   align-items: flex-start;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
-  padding: clamp(11px, 1.1vw, 15px);
+  padding: clamp(14px, 1.2vw, 18px);
   text-decoration: none;
   transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
@@ -129,33 +130,33 @@
 
 .kpi-icon {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   place-items: center;
-  margin-bottom: 9px;
+  margin-bottom: 11px;
   border-radius: 10px;
   font-size: 19px;
 }
 
 .kpi-label {
-  color: #475569;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: .035em;
   line-height: 1.35;
 }
 
 .kpi-card strong {
-  margin-top: 4px;
-  font-size: clamp(23px, 2vw, 27px);
+  margin-top: 5px;
+  font-size: clamp(24px, 2vw, 29px);
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
 
 .kpi-card small {
-  margin-top: 4px;
+  margin-top: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .kpi-employees .kpi-icon,
@@ -206,9 +207,9 @@
 .panel {
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
-  padding: 20px 22px;
+  padding: 22px 24px;
 }
 
 .activity-panel {
@@ -250,7 +251,7 @@
 
 .activity-item {
   display: flex;
-  min-height: 48px;
+  min-height: 54px;
   align-items: center;
   gap: 12px;
   border-bottom: 1px solid #edf1f5;
@@ -286,7 +287,7 @@
 .activity-copy small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -301,13 +302,30 @@
 }
 
 .modules-section {
-  margin-top: 20px;
+  margin-top: 0;
 }
 
 .modules-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: clamp(8px, 1vw, 12px);
+}
+
+:host-context(html[data-theme="dark"]) :is(.shortcut-form, .shortcut-form :is(select, input)) {
+  border-color: #34445d;
+  background: #111c2e;
+  color: #e2e8f0;
+}
+
+:host-context(html[data-theme="dark"]) .shortcut-icon {
+  background: #173c32;
+  color: #8be0b4;
+}
+
+:host-context(html[data-theme="dark"]) .add-shortcut-button {
+  border-color: #52718d;
+  background: #203047;
+  color: #b7e5d1;
 }
 
 .module-card {
@@ -324,6 +342,11 @@
   text-decoration: none;
   transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
+
+  .shortcut-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
 
 .module-card > ng-icon {
   display: grid;
@@ -445,7 +468,7 @@
 .kpi-card:focus-visible,
 .module-card:focus-visible,
 .panel-heading a:focus-visible {
-  outline: 3px solid rgb(36 131 101 / 32%);
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
   outline-offset: 3px;
 }
 
@@ -459,7 +482,7 @@
   }
 
   .kpi-card {
-    min-height: 118px;
+    min-height: 122px;
     padding: 12px;
   }
 
@@ -473,9 +496,12 @@
     text-align: left;
   }
 
-  .dashboard-grid,
-  .modules-section {
+  .dashboard-grid {
     margin-top: 23px;
+  }
+
+  .modules-section {
+    margin-top: 0;
   }
 
   .panel {
@@ -503,7 +529,7 @@
   }
 
   .kpi-label {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .kpi-card strong {

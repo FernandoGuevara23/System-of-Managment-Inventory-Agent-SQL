@@ -3,11 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EquipoLiberado } from '../../../../models/equipos.model';
 import { EquiposLiberadosService } from '../../../../services/equipos-liberados.service';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { EquiposService } from '../../../../services/equipos.service';
 
 @Component({
   selector: 'app-historial-apple-id',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchClearDirective],
   templateUrl: './historial-apple-id.component.html',
   styleUrl: './historial-apple-id.component.css'
 })
@@ -19,7 +21,8 @@ export class HistorialAppleIdComponent implements OnInit {
 
   constructor(
     private readonly equiposLiberadosService: EquiposLiberadosService,
-    private readonly changeDetectorRef: ChangeDetectorRef
+    private readonly changeDetectorRef: ChangeDetectorRef,
+    private readonly equiposService: EquiposService
   ) {}
 
   ngOnInit(): void {

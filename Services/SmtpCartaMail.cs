@@ -5,22 +5,26 @@ using System.Text;
 using System.Text.Json.Nodes;
 namespace TRG2._0_VNET.Services;
 
-public sealed class SmtpCartaMail(IConfiguration configuration) : ICartaMail
+public sealed class CartaMailException(string message) : Exception(message);
+
+public sealed class SmtpCartaMail(IConfiguration configuration, RuntimeApplicationSettings runtimeSettings,
+    ILogger<SmtpCartaMail>? logger = null) : ICartaMail
 {
-    private string? Setting(string key) => configuration["Mail:" + key] ?? configuration[key] ?? Environment.GetEnvironmentVariable(key);
     public MailMessage Message(JsonObject snapshot, IReadOnlyCollection<string> recipients, byte[] attachment, string filename)
     {
-        var sender = Setting("MAIL_DEFAULT_SENDER") ?? Setting("SMTP_USERNAME") ?? throw new InvalidOperationException("Falta configurar el remitente SMTP.");
+        var settings = runtimeSettings.GetMail();
+        var sender = settings.Sender.Length > 0 ? settings.Sender : settings.Username;
+        if (sender.Length == 0) throw new InvalidOperationException("Falta configurar el remitente SMTP.");
         var message = new MailMessage { From = new MailAddress(sender), Subject = $"Carta Responsiva - {CartasService.S(snapshot["nombre_titular"])} - {CartasService.S(snapshot["hostname"])}", SubjectEncoding = Encoding.UTF8, BodyEncoding = Encoding.UTF8, Body = "Adjunto se encuentra la carta responsiva del equipo asignado." };
         try
         {
             foreach (var address in recipients.Select(r => r.Trim()).Where(r => r.Length > 0).Distinct()) message.To.Add(address);
             if (message.To.Count == 0) throw new InvalidOperationException("No se recibió ningún destinatario.");
             var addresses = new HashSet<string>(message.To.Select(address => address.Address), StringComparer.OrdinalIgnoreCase);
-            foreach (var item in configuration.GetSection("Mail:CC_EMAILS").GetChildren())
+            foreach (var item in settings.CcEmails)
             {
-                if (string.IsNullOrWhiteSpace(item.Value)) continue;
-                var address = new MailAddress(item.Value.Trim());
+                if (string.IsNullOrWhiteSpace(item)) continue;
+                var address = new MailAddress(item.Trim());
                 if (addresses.Add(address.Address)) message.CC.Add(address);
             }
             var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cartas", "correo.html")).Replace("{nombre}", WebUtility.HtmlEncode(CartasService.S(snapshot["nombre_titular"])));
@@ -35,11 +39,57 @@ public sealed class SmtpCartaMail(IConfiguration configuration) : ICartaMail
     }
     public async Task Send(JsonObject snapshot, IReadOnlyCollection<string> recipients, byte[] attachment, string filename)
     {
-        var server = Setting("SMTP_SERVER"); var user = Setting("SMTP_USERNAME"); var password = Setting("SMTP_PASSWORD");
-        if (string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("Falta configurar SMTP_SERVER, SMTP_USERNAME o SMTP_PASSWORD.");
-        using var message = Message(snapshot, recipients, attachment, filename);
-        using var smtp = new SmtpClient(server, int.TryParse(Setting("SMTP_PORT"), out var port) ? port : 587) { EnableSsl = !new[] { "false", "0", "no" }.Contains((Setting("SMTP_USE_TLS") ?? "true").ToLowerInvariant()), UseDefaultCredentials = false, Credentials = new NetworkCredential(user, password.Replace(" ", "")), Timeout = 30000 };
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await smtp.SendMailAsync(message, timeout.Token);
+        var settings = runtimeSettings.GetMail();
+        var server = settings.Server.Trim(); var user = settings.Username.Trim();
+        var password = settings.Password;
+        if (string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(password))
+            throw new CartaMailException("Falta configurar SMTP_SERVER, SMTP_USERNAME o SMTP_PASSWORD en la configuración de producción.");
+        var port = settings.Port;
+        if (port is < 1 or > 65535)
+            throw new CartaMailException("SMTP_PORT no es válido. Configura el puerto indicado por TI.");
+        var tls = settings.UseTls;
+        if (port == 465)
+            throw new CartaMailException("Este transporte usa STARTTLS, normalmente en el puerto 587; no admite TLS implícito del puerto 465.");
+        var seconds = int.TryParse(configuration["Mail:SMTP_TIMEOUT_SECONDS"] ?? configuration["SMTP_TIMEOUT_SECONDS"] ?? Environment.GetEnvironmentVariable("SMTP_TIMEOUT_SECONDS"), out var configuredTimeout) ? Math.Clamp(configuredTimeout, 10, 120) : 30;
+        try
+        {
+            using var message = Message(snapshot, recipients, attachment, filename);
+            using var smtp = new SmtpClient(server, port) {
+                DeliveryMethod = SmtpDeliveryMethod.Network, EnableSsl = tls, UseDefaultCredentials = false,
+                Credentials = new NetworkCredential(user, password), Timeout = seconds * 1000
+            };
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+            await smtp.SendMailAsync(message, timeout.Token);
+            logger?.LogInformation("SMTP aceptó el correo. Servidor={Server}:{Port}; remitente={Sender}; archivo={Filename}", server, port, message.From?.Address, filename);
+        }
+        catch (Exception error)
+        {
+            var detail = (error.Message + " " + error.InnerException?.Message).Replace(password, "[oculto]", StringComparison.Ordinal)
+                .Replace('\r', ' ').Replace('\n', ' ');
+            logger?.LogError("Fallo SMTP. Servidor={Server}:{Port}; TLS={Tls}; código={Code}; tipo={Type}; detalle={Detail}",
+                server, port, tls, error is SmtpException smtpError ? (int)smtpError.StatusCode : 0, error.GetType().Name, detail[..Math.Min(detail.Length, 1500)]);
+            throw new CartaMailException(Explain(error));
+        }
+    }
+
+    private static string Explain(Exception error)
+    {
+        if (error is SmtpFailedRecipientException)
+            return "SMTP rechazó uno o más destinatarios, incluidas las copias. El envío pudo ser parcial; verifica la recepción antes de reenviar.";
+        if (error is OperationCanceledException or TimeoutException)
+            return "SMTP no respondió a tiempo. No se pudo confirmar el envío; verifica la recepción antes de reenviar.";
+        var detail = error.Message + " " + error.InnerException?.Message;
+        if (detail.Contains("5.7.60", StringComparison.OrdinalIgnoreCase) || detail.Contains("SendAsDenied", StringComparison.OrdinalIgnoreCase)
+            || detail.Contains("send as", StringComparison.OrdinalIgnoreCase))
+            return "SMTP rechazó el remitente. La cuenta SMTP necesita permiso Enviar como sobre el buzón configurado en MAIL_DEFAULT_SENDER.";
+        if (detail.Contains("535", StringComparison.OrdinalIgnoreCase) || detail.Contains("5.7.3", StringComparison.OrdinalIgnoreCase)
+            || detail.Contains("5.7.57", StringComparison.OrdinalIgnoreCase) || detail.Contains("5.7.139", StringComparison.OrdinalIgnoreCase)
+            || detail.Contains("authentication", StringComparison.OrdinalIgnoreCase))
+            return "SMTP rechazó la autenticación. Verifica el servidor, las credenciales y que TI permita el método SMTP de esta cuenta.";
+        if (detail.Contains("STARTTLS", StringComparison.OrdinalIgnoreCase) || detail.Contains("certificate", StringComparison.OrdinalIgnoreCase))
+            return "No se pudo establecer la conexión TLS con SMTP. Revisa el servidor, el puerto y su certificado.";
+        if (error is FormatException) return "Hay una dirección de correo inválida en destinatarios, remitente o CC_EMAILS.";
+        if (error is FileNotFoundException or DirectoryNotFoundException) return "Falta la plantilla del correo en la publicación. Revisa la carpeta Cartas.";
+        return "No se pudo confirmar el envío SMTP. Revisa el registro del servidor y la recepción antes de reenviar.";
     }
 }

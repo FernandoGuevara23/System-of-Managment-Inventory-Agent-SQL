@@ -34,20 +34,31 @@ public sealed class LineasController(LineasService lines, LineasExcel excel, ILo
         catch (EquipoValidationException e) { return Error(404, e.Message); }
         catch (Exception e) when (e is not OperationCanceledException) { logger.LogWarning(e, "Error al exportar líneas"); return Error(404, "Error al exportar las líneas telefónicas a Excel."); }
     }
+    [HttpPost("previsualizar-excel")]
     [HttpPost("cargar-excel")]
+    [RequestSizeLimit(LineasExcel.MaxFileBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LineasExcel.MaxFileBytes)]
     public async Task<IActionResult> Import()
     {
-        if (!Request.HasFormContentType) return Error(400, "No se proporcionó ningún archivo");
+        var identity = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(identity)) return Unauthorized(new { success = false, error = "Inicia sesión para importar líneas." });
+        if (!Request.HasFormContentType) return Error(400, "No se proporcionó ningún archivo.");
         try
         {
-            var form = await Request.ReadFormAsync(); var file = form.Files.GetFile("archivo");
-            if (file == null) return Error(400, "No se proporcionó ningún archivo");
-            if (file.FileName == "") return Error(400, "No se seleccionó ningún archivo");
-            await using var stream = new MemoryStream(); await file.CopyToAsync(stream, HttpContext.RequestAborted); stream.Position = 0;
-            return Ok(await excel.Import(stream));
+            var token = HttpContext.RequestAborted;
+            var form = await Request.ReadFormAsync(token); var file = form.Files.GetFile("archivo");
+            if (file == null || file.Length == 0) return Error(400, "Selecciona un archivo Excel con datos.");
+            if (file.Length > LineasExcel.MaxFileBytes) return Error(400, "El archivo no puede superar 20 MB.");
+            if (!new[] { ".xlsx", ".xls" }.Contains(Path.GetExtension(file.FileName).ToLowerInvariant()))
+                return Error(400, "Selecciona un archivo .xlsx o .xls.");
+            await using var stream = file.OpenReadStream();
+            if (Request.Path.Value!.TrimEnd('/').EndsWith("/previsualizar-excel", StringComparison.OrdinalIgnoreCase))
+                return Ok(await excel.Preview(stream, identity, token));
+            return Ok(await excel.Import(stream, form["confirmacion"].FirstOrDefault(), identity, Actor, Path.GetFileName(file.FileName), token));
         }
-        catch (EquipoValidationException e) { return Error(400, e.Message); }
-        catch (Exception e) when (e is not OperationCanceledException) { logger.LogWarning(e, "Error al importar líneas"); return Error(400, "Error al procesar el archivo Excel: comprueba el archivo, referencias y límites de campos."); }
+        catch (EquipoValidationException e) { return Error(e.Status, e.Message); }
+        catch (DbUpdateException e) { logger.LogWarning(e, "Conflicto al confirmar importación de líneas"); return Error(409, "No se guardó la importación. Las líneas cambiaron o existe un conflicto; vuelve a generar la vista previa."); }
+        catch (Exception e) when (e is not OperationCanceledException) { logger.LogWarning(e, "Error al importar líneas"); return Error(400, "No se pudo procesar el Excel. Comprueba que contenga una tabla válida con Cuenta hija, Número de teléfono y Total."); }
     }
     [HttpGet]
     public async Task<IActionResult> List() { var data = await lines.List(); return Ok(new { success = true, data, total = data.Length }); }

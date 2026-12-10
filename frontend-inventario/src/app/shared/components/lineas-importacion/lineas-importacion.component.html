@@ -1,0 +1,53 @@
+<button class="upload-trigger" type="button" (click)="abrir()" [disabled]="analizando || confirmando">
+  Cargar Excel
+</button>
+<dialog #ventana aria-labelledby="line-import-title" (cancel)="$event.preventDefault(); cerrar()">
+  <header>
+    <div class="heading"><h2 id="line-import-title">{{ vista?.confirmado ? 'Resultado de la importación' : 'Revisar importación de líneas' }}</h2><p>{{ vista?.confirmado ? 'Estos son los cambios que se guardaron.' : 'Revisa las líneas nuevas y los cambios de importe antes de confirmar.' }}</p></div>
+    <button class="icon-button" type="button" (click)="cerrar()" [disabled]="confirmando" aria-label="Cerrar importación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12 M6 18 18 6" /></svg></button>
+  </header>
+  <div class="file-panel" [hidden]="vista?.confirmado">
+    <div class="file-copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6v20h14V8z M14 2v6h6 M12 18V11 M9 14l3-3 3 3" /></svg><span><strong>{{ archivo?.name || 'Selecciona el archivo...' }}</strong></span></div>
+    <button type="button" (click)="abrir()" [disabled]="analizando || confirmando">{{ archivo ? 'Cambiar archivo' : 'Elegir otro archivo' }}</button>
+  </div>
+  @if (vista?.confirmado) {
+    <div class="success" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span><strong>{{ vista?.message }}</strong><small>{{ archivo?.name }}</small></span></div>
+  }
+  @if (analizando || confirmando) {
+    <div class="working" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><div><strong>{{ confirmando ? 'Guardando los cambios confirmados…' : 'Revisando el archivo…' }}</strong><p>{{ confirmando ? 'Espera a que termine la importación.' : 'Todavía no se modifica ninguna línea.' }}</p></div></div>
+  }
+  @if (error) { <p class="error" role="alert">{{ error }}</p> }
+  @if (vista; as v) {
+    @if (v.origen; as origen) {
+      <p class="assignment-note"><strong>Hoja utilizada: {{ origen.hoja }}.</strong>
+      </p>
+    }
+    <div class="summary" aria-label="Resumen de importación">
+      <button type="button" class="stat new" [class.active]="filtro === 'NUEVA'" [attr.aria-pressed]="filtro === 'NUEVA'" (click)="filtrar('NUEVA')"><strong>{{ v.resumen.nuevas }}</strong><span>{{ v.confirmado ? 'Agregadas' : 'Nuevas' }}</span></button>
+      <button type="button" class="stat update" [class.active]="filtro === 'ACTUALIZAR'" [attr.aria-pressed]="filtro === 'ACTUALIZAR'" (click)="filtrar('ACTUALIZAR')"><strong>{{ v.resumen.actualizaciones }}</strong><span>{{ v.confirmado ? 'Actualizadas' : 'Cambios de importe' }}</span></button>
+      <button type="button" class="stat" [class.active]="filtro === 'SIN_CAMBIOS'" [attr.aria-pressed]="filtro === 'SIN_CAMBIOS'" (click)="filtrar('SIN_CAMBIOS')"><strong>{{ v.resumen.sin_cambios }}</strong><span>Sin cambios</span></button>
+      <button type="button" class="stat conflict" [class.active]="filtro === 'CONFLICTO'" [attr.aria-pressed]="filtro === 'CONFLICTO'" (click)="filtrar('CONFLICTO')"><strong>{{ v.resumen.conflictos }}</strong><span>Por revisar</span></button>
+    </div>
+    @if (!v.confirmado) {
+     
+      @if (v.resumen.conflictos > 0) { <p class="error" role="alert">Hay filas por revisar. Corrige el Excel y vuelve a cargarlo; no se guardará ninguna fila mientras existan conflictos.</p> }
+      @else if (!v.resumen.nuevas && !v.resumen.actualizaciones) { <p class="assignment-note">El archivo no contiene altas ni cambios de importe. No es necesario importarlo.</p> }
+    }
+    <div class="table-tools"><label><span class="sr-only">Buscar en la revisión</span><input type="search" appSearchClear [(ngModel)]="busqueda" (ngModelChange)="buscar()" placeholder="Buscar cuenta, teléfono o empleado…" /></label><span class="count">{{ filasFiltradas.length }} filas</span></div>
+    <div class="table-wrap" tabindex="0" aria-label="Detalle de la importación">
+      <table>
+        <thead><tr><th scope="col">Fila</th><th scope="col">Resultado</th><th scope="col">Línea</th><th scope="col" class="amount">Importe anterior</th><th scope="col" class="amount">{{ v.confirmado ? 'Importe guardado' : 'Nuevo importe' }}</th><th scope="col">Asignación</th><th scope="col">Detalle</th></tr></thead>
+        <tbody>
+          @for (fila of filasVisibles; track fila.fila) {
+            <tr><td class="row-number">{{ fila.fila }}</td><td><span class="badge" [class.new]="fila.accion === 'NUEVA'" [class.update]="fila.accion === 'ACTUALIZAR'" [class.conflict]="fila.accion === 'CONFLICTO'">{{ etiqueta(fila.accion) }}</span></td><td><strong>{{ fila.telefono || 'Sin teléfono' }}</strong><small>Account: {{ fila.account || 'Sin cuenta' }}</small></td><td class="amount">{{ fila.total_anterior === null ? '—' : (fila.total_anterior | currency:'MXN':'symbol':'1.2-2') }}</td><td class="amount"><strong>{{ fila.total_nuevo === null ? '—' : (fila.total_nuevo | currency:'MXN':'symbol':'1.2-2') }}</strong></td><td class="assignment"><strong>{{ fila.empleado || 'Sin empleado asignado' }}</strong>@if (fila.payroll !== null) { <small>Nómina: {{ fila.payroll }}</small> }@if (fila.service_tag && fila.accion !== 'NUEVA') { <small>{{ fila.service_tag }}</small> }</td><td class="detail"><span>{{ fila.detalle }}</span></td></tr>
+          } @empty { <tr><td colspan="7" class="empty">No hay filas para este filtro.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination"><small>Página {{ pagina }} de {{ paginas }} · hasta {{ porPagina }} filas por página</small><div><button type="button" [disabled]="pagina <= 1" (click)="cambiarPagina(-1)">Anterior</button><button type="button" [disabled]="pagina >= paginas" (click)="cambiarPagina(1)">Siguiente</button></div></div>
+  }
+  <footer>
+    @if (!vista?.confirmado && archivo && !analizando) { <button type="button" (click)="previsualizar()" [disabled]="confirmando" class="refresh">Actualizar vista previa</button> }
+    <div class="footer-actions"><button type="button" (click)="cerrar()" [disabled]="confirmando">{{ vista?.confirmado ? 'Cerrar' : 'Cancelar' }}</button>@if (!vista?.confirmado) { <button class="primary" type="button" (click)="confirmar()" [disabled]="!puedeConfirmar">{{ confirmando ? 'Guardando…' : 'Confirmar importación' }}</button> }</div>
+  </footer>
+</dialog>

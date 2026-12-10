@@ -1,4 +1,32 @@
 <main class="login-page">
+  <ng-template #avisosLogin>
+    @if (avisosActivos.length > 0) {
+      <section class="login-notices" aria-label="Avisos de eventos">
+        <div class="login-notices__heading">
+          <span class="login-notices__icon" aria-hidden="true">
+            <ng-icon name="remixAlarmWarningLine" size="1.5rem" />
+          </span>
+          <div>
+            <h3>Avisos Generales</h3>
+           
+          </div>
+        </div>
+        <div class="login-notices__list">
+          @for (aviso of avisosActivos; track aviso.id) {
+            <article class="login-notice">
+              <h4>{{ aviso.nombre }}</h4>
+              <p>{{ aviso.descripcion }}</p>
+              <footer>
+                <span>{{ aviso.fecha | date:'d MMM y' }}</span>
+                <span>Publicado por {{ aviso.autor }}</span>
+              </footer>
+            </article>
+          }
+        </div>
+      </section>
+    }
+  </ng-template>
+
   <section class="login-branding" aria-label="Inventario IT">
     <div class="brand-topline">
       <span class="brand-mark" aria-hidden="true">IT</span>
@@ -10,6 +38,11 @@
     <p class="environment-badge" >Marquardt</p>
     <p class="environment-badge">DEV- FAGR</p>
       </div>
+      @if (avisosActivos.length > 0) {
+        <div class="login-notices--green">
+          <ng-container [ngTemplateOutlet]="avisosLogin"></ng-container>
+        </div>
+      }
       <div class="brand-decoration" aria-hidden="true">
         <span class="decoration-orbit orbit-one"></span>
         <span class="decoration-orbit orbit-two"></span>
@@ -32,6 +65,9 @@
       <div class="form-heading">
         <p class="environment-badge environment-badge-mobile">DEV- FAGR</p>
         <h2>Bienvenido</h2>
+      </div>
+      <div class="login-notices--mobile">
+        <ng-container [ngTemplateOutlet]="avisosLogin"></ng-container>
       </div>
 
       @if (error) {

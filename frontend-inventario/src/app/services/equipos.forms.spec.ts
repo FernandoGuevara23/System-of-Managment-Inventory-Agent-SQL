@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DestroyRef } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { vi } from 'vitest';
 import { EquiposService } from './equipos.service';
@@ -20,6 +20,8 @@ describe('Equipos: formularios Angular y contrato .NET', () => {
   const dialogs = { confirm: vi.fn().mockResolvedValue(true) };
   const equipment = { Service_Tag: 'A B', Marca: 'Dell', Modelo: 'M', Tipo_Equipo: 'Laptop', Estado: 'Disponible', Payroll: null } as unknown as Equipo;
   beforeEach(() => {
+    dialogs.confirm.mockClear();
+    dialogs.confirm.mockResolvedValue(true);
     TestBed.configureTestingModule({ providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController); service = TestBed.inject(EquiposService);
   });
@@ -28,34 +30,68 @@ describe('Equipos: formularios Angular y contrato .NET', () => {
     const c = new EquipoDetallesComponent({} as any, {} as any, {} as any, service, {} as any, {} as any, {} as any, {} as any, {} as any, new FormBuilder(), cd as any, {} as any, dialogs as any);
     c.equipo = { ...equipment }; c.formulario.patchValue(equipment); return c;
   }
-  it('alta desde formulario conserva nómina numérica y normaliza identificadores', () => {
+  it('alta desde formulario conserva nómina numérica y normaliza los campos de texto', () => {
     const c = new EquiposComponent(new FormBuilder(), {} as any, service, {} as any, cd as any, TestBed.inject(DestroyRef), {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, dialogs as any);
-    c.equipoForm.patchValue({ Service_Tag: 'A', Marca: 'Dell', Modelo: 'M', Tipo_Equipo: 'Laptop', Payroll: 10, Hostname: ' host ', MAC: ' aa:bb ' });
+    c.equipoForm.patchValue({ Service_Tag: 'a', Marca: 'dell', Modelo: 'm', Tipo_Equipo: 'Laptop', Payroll: 10, Hostname: ' host ', MAC: ' aa:bb ' });
     c.guardarEquipo();
     const req = http.expectOne('/api/equipos/');
     expect(req.request.method).toBe('POST'); expect(req.request.withCredentials).toBe(true);
-    expect(req.request.body.Payroll).toBe(10); expect(req.request.body.Hostname).toBe('host'); expect(req.request.body.MAC).toBe('aa:bb');
+    expect(req.request.body.Payroll).toBe(10); expect(req.request.body.Service_Tag).toBe('A'); expect(req.request.body.Marca).toBe('DELL'); expect(req.request.body.Modelo).toBe('M'); expect(req.request.body.Hostname).toBe('HOST'); expect(req.request.body.MAC).toBe('AA:BB');
     req.flush({ success: false, error: 'Validación' }, { status: 400, statusText: 'Bad Request' }); expect(c.error).toBe('Validación');
   });
   it('edición excluye campos inmutables y teléfono cuando es laptop', () => {
-    const c = detail(); c.formulario.patchValue({ Comments: 'Cambio' }); c.guardar();
+    const c = detail(); c.formulario.patchValue({ Comments: 'cambio' }); c.guardar();
     const req = http.expectOne('/api/equipos/A%20B'); expect(req.request.method).toBe('PUT');
+    expect(req.request.body.Comments).toBe('CAMBIO');
     for (const key of ['Service_Tag', 'Payroll', 'Trace', 'Estado', 'Numero_Telefono']) expect(req.request.body).not.toHaveProperty(key);
-    req.flush({ success: true, data: { ...equipment, Comments: 'Cambio' } }); expect(c.equipo?.Comments).toBe('Cambio'); expect(c.guardando).toBe(false);
+    req.flush({ success: true, data: { ...equipment, Comments: 'CAMBIO' } }); expect(c.equipo?.Comments).toBe('CAMBIO'); expect(c.guardando).toBe(false);
   });
   it('edición de teléfono incluye sus detalles', () => {
     const c = detail(); c.equipo = { ...equipment, Tipo_Equipo: 'Teléfono' }; c.formulario.patchValue({ Tipo_Equipo: 'Teléfono', Numero_Telefono: '52123', Account: 'a' }); c.guardar();
-    const req = http.expectOne('/api/equipos/A%20B'); expect(req.request.body.Numero_Telefono).toBe('52123'); expect(req.request.body.Account).toBe('a'); req.flush({ success: true, data: c.equipo });
+    const req = http.expectOne('/api/equipos/A%20B'); expect(req.request.body.Numero_Telefono).toBe('52123'); expect(req.request.body.Account).toBe('A'); req.flush({ success: true, data: c.equipo });
   });
   it('reasignación consulta cartas y empleados, confirma y envía solo Payroll', async () => {
-    const cards = new CartaResponsivaService(TestBed.inject((await import('@angular/common/http')).HttpClient), dialogs as any);
+    const cards = new CartaResponsivaService(TestBed.inject(HttpClient), dialogs as any, {} as any);
     const c = new ReasignarEquipoComponent(service, TestBed.inject(EmpleadosService), cards, cd as any, dialogs as any);
-    c.equipo = equipment; c.ngOnInit();
+    c.equipo = { ...equipment, Tipo_Equipo_Categoria: 'CELLPHONE', Numero_Telefono: '52123' }; c.ngOnInit();
     http.expectOne('/api/cartas?service_tag=A%20B').flush({ success: true, data: [{ estado: 'FIRMADA' }] });
     http.expectOne('/api/empleados/').flush({ success: true, data: [{ Payroll: 20, Full_Name: 'Luis', Estado: true }] });
     c.seleccionarEmpleado(20); await c.guardar();
-    const req = http.expectOne('/api/equipos/A%20B/reasignar'); expect(req.request.body).toEqual({ Payroll: 20 }); expect(dialogs.confirm).toHaveBeenCalled();
+    const req = http.expectOne('/api/equipos/A%20B/reasignar'); expect(req.request.body).toEqual({ Payroll: 20 });
+    expect(dialogs.confirm).toHaveBeenCalledWith(expect.stringContaining('línea 52123'), 'Confirmar acción', 'warning');
     req.flush({ success: true, data: { ...equipment, Payroll: 20 } }); expect(c.guardando).toBe(false); expect(c.mensaje).toBe('Equipo reasignado correctamente');
+  });
+  it('advierte si el teléfono tiene línea antes de cualquiera de las cuatro disposiciones desde Equipos', async () => {
+    const c = list();
+    c.equipoSeleccionado = { ...equipment, Tipo_Equipo_Categoria: 'CELLPHONE', Numero_Telefono: '555123' };
+    dialogs.confirm.mockResolvedValue(false);
+    const acciones: Array<[string, () => Promise<void>]> = [
+      ['Scrap', () => c.enviarAScrap()],
+      ['Donación', () => c.enviarADonacion()],
+      ['Producción', () => c.enviarAProduccion()],
+      ['Ventas', () => c.enviarAVentas()]
+    ];
+    for (const [destino, accion] of acciones) {
+      dialogs.confirm.mockClear();
+      await accion();
+      expect(dialogs.confirm).toHaveBeenCalledWith(expect.stringContaining('línea 555123'), `Enviar a ${destino}`, 'orange');
+    }
+  });
+  it('advierte si el teléfono tiene línea antes de cualquiera de las cuatro disposiciones desde Detalles', async () => {
+    const c = detail();
+    c.equipo = { ...equipment, Tipo_Equipo_Categoria: 'CELLPHONE', Numero_Telefono: '555123' };
+    dialogs.confirm.mockResolvedValue(false);
+    const acciones: Array<[string, () => Promise<void>]> = [
+      ['Scrap', () => c.solicitarScrap()],
+      ['Donación', () => c.solicitarDonacion()],
+      ['Producción', () => c.solicitarProduccion()],
+      ['Ventas', () => c.solicitarVenta()]
+    ];
+    for (const [destino, accion] of acciones) {
+      dialogs.confirm.mockClear();
+      await accion();
+      expect(dialogs.confirm).toHaveBeenCalledWith(expect.stringContaining('línea 555123'), `Enviar a ${destino}`, 'orange');
+    }
   });
   it('reactivación actualiza la ficha con la respuesta', async () => {
     const c = detail(); c.equipo!.Estado = 'Inactivo'; await c.reactivarEquipo();

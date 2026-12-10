@@ -11,7 +11,7 @@ import { Linea, EquipoTelefono } from '../models/linea.model';
 
 describe('Líneas: formularios y contrato .NET', () => {
   let http: HttpTestingController; let c: LineasComponent;
-  const line = { Service_Tag: 'A B', Numero_Telefono: '123', Account: 'plan', Total_cuenta: 0, Estado: 'Activa', Estado_Linea: 'Activa', Equipo_En_Inventario: true, Payroll: 10, Usuario: 'Ana', CC: 1 } as Linea;
+  const line = { Service_Tag: 'A B', Numero_Telefono: '1234567890', Account: '12345', Total_cuenta: 0, Estado: 'Activa', Estado_Linea: 'Activa', Equipo_En_Inventario: true, Payroll: 10, Usuario: 'Ana', CC: 1 } as Linea;
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
@@ -20,18 +20,18 @@ describe('Líneas: formularios y contrato .NET', () => {
   afterEach(() => http.verify());
   function refresh() { http.expectOne('/api/lineas/equipos-telefono').flush({ success: true, data: [], total: 0 }); }
   it('alta envía los campos exactos y total cero', () => {
-    c.lineaForm.patchValue({ Service_Tag: 'A B', Numero_Telefono: '123', Account: ' plan ', Total_cuenta: 0 }); c.guardar();
+    c.lineaForm.patchValue({ Service_Tag: 'A B', Numero_Telefono: '1234567890', Account: ' 12345 ', Total_cuenta: 0 }); c.guardar();
     const req = http.expectOne('/api/lineas/'); expect(req.request.method).toBe('POST'); expect(req.request.withCredentials).toBe(true);
-    expect(req.request.body).toEqual({ Service_Tag: 'A B', Numero_Telefono: '123', Account: 'plan', Total_cuenta: 0 });
+    expect(req.request.body).toEqual({ Service_Tag: 'A B', Numero_Telefono: '1234567890', Account: '12345', Total_cuenta: 0 });
     req.flush({ success: true, data: line }); refresh(); expect(c.lineas[0].Service_Tag).toBe('A B'); expect(c.guardando).toBe(false);
   });
   it('suspensión usa edición completa y no cambia equipo', () => {
-    c.editando = line; c.lineas = [line]; c.lineaForm.patchValue({ Service_Tag: line.Service_Tag, Numero_Telefono: "123", Account: "plan", Total_cuenta: 0, Estado: 'Suspendida' }); c.guardar();
+    c.editando = line; c.lineas = [line]; c.lineaForm.patchValue({ Service_Tag: line.Service_Tag, Numero_Telefono: "1234567890", Account: "12345", Total_cuenta: 0, Estado: 'Suspendida' }); c.guardar();
     const req = http.expectOne('/api/lineas/A%20B'); expect(req.request.method).toBe('PUT'); expect(req.request.body.Estado).toBe('Suspendida'); expect(req.request.body.Total_cuenta).toBe(0); expect(req.request.body.Service_Tag).toBeUndefined();
     req.flush({ success: true, data: { ...line, Estado: 'Suspendida', Estado_Linea: 'Suspendida' } }); refresh(); expect(c.lineas[0].Estado).toBe('Suspendida');
   });
   it('reasociar huérfana manda Service_Tag destino', () => {
-    c.editando = { ...line, Equipo_En_Inventario: false, Estado: 'Sin equipo' }; c.lineaForm.patchValue({ Service_Tag: 'DEST', Numero_Telefono: "123", Account: "plan", Total_cuenta: 0, Estado: 'Suspendida' }); c.guardar();
+    c.editando = { ...line, Equipo_En_Inventario: false, Estado: 'Sin equipo' }; c.lineaForm.patchValue({ Service_Tag: 'DEST', Numero_Telefono: "1234567890", Account: "12345", Total_cuenta: 0, Estado: 'Suspendida' }); c.guardar();
     const req = http.expectOne('/api/lineas/A%20B'); expect(req.request.body.Service_Tag).toBe('DEST');
     req.flush({ success: true, data: { ...line, Service_Tag: 'DEST' } }); refresh();
   });
@@ -46,8 +46,12 @@ describe('Líneas: formularios y contrato .NET', () => {
     http.expectOne('/api/lineas/').flush({ success: true, data: [{ ...line, Payroll: 20 }] }); expect(c.asignando).toBe(false);
   });
   it('conflicto de número se muestra y libera formulario', () => {
-    c.lineaForm.patchValue({ Service_Tag: line.Service_Tag, Numero_Telefono: "123", Account: "plan", Total_cuenta: 0 }); c.guardar(); http.expectOne('/api/lineas/').flush({ success: false, error: 'El número de teléfono ya está registrado en otra línea.' }, { status: 409, statusText: 'Conflict' });
+    c.lineaForm.patchValue({ Service_Tag: line.Service_Tag, Numero_Telefono: "1234567890", Account: "12345", Total_cuenta: 0 }); c.guardar(); http.expectOne('/api/lineas/').flush({ success: false, error: 'El número de teléfono ya está registrado en otra línea.' }, { status: 409, statusText: 'Conflict' });
     expect(c.error).toContain('otra línea'); expect(c.guardando).toBe(false);
+  });
+  it('no envía cuenta con letras ni teléfono inválido', () => {
+    c.lineaForm.patchValue({ Service_Tag: 'A B', Numero_Telefono: '123abc', Account: 'plan123', Total_cuenta: 0 }); c.guardar();
+    expect(c.guardando).toBe(false); expect(c.lineaForm.controls.Account.hasError('pattern')).toBe(true); expect(c.lineaForm.controls.Numero_Telefono.hasError('pattern')).toBe(true);
   });
   it('Excel conserva resultados parciales y refresca líneas y destinos', () => {
     const file = new File(['xlsx'], 'factura.xlsx'); const input = { files: [file], value: 'factura.xlsx' };

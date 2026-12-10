@@ -1,0 +1,81 @@
+<dialog #ventana aria-labelledby="equipos-import-title" (cancel)="$event.preventDefault(); cerrar()">
+  <header><div><h2 id="equipos-import-title">Importar equipos desde Excel</h2><p>{{ archivo?.name }}</p></div><button type="button" aria-label="Cerrar" [disabled]="confirmando" (click)="cerrar()">×</button></header>
+  <div class="body" [attr.aria-busy]="analizando || confirmando">
+    @if (analizando || confirmando) { <p class="working" role="status"><span class="spinner" aria-hidden="true"></span>{{ confirmando ? 'Validando y guardando el lote…' : 'Revisando equipos y categorías…' }}</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (confirmado) { <p class="success" role="status">{{ mensaje }}</p> }
+    @if (vista) {
+      <div class="summary"><div><strong>{{ vista.equipos }}</strong><span>Equipos</span></div><div><strong>{{ vista.nuevos_tipos }}</strong><span>{{ confirmado ? 'Tipos nuevos agregados' : 'Tipos nuevos por crear' }}</span></div><div [class.conflict]="conflictos > 0"><strong>{{ conflictos }}</strong><span>Conflictos del catálogo</span></div></div>
+       @if (equiposPayrollInexistente > 0) {
+         <section class="payroll-choice" aria-labelledby="payroll-choice-title">
+           <h3 id="payroll-choice-title">Payroll inexistente</h3>
+           <p>{{ equiposPayrollInexistente }} equipo(s) tienen un payroll que no está registrado. Elige qué hacer con ellos:</p>
+           <label for="payroll-inexistente">Qué hacer con estos equipos</label>
+           <select id="payroll-inexistente" [class.add-as-available]="incluirPayrollInexistente" [ngModel]="incluirPayrollInexistente ? 'disponible' : 'omitir'" (ngModelChange)="seleccionarOpcionPayroll($event === 'disponible')" [disabled]="analizando || confirmando || confirmado">
+             <option value="omitir">No agregarlos</option>
+             <option value="disponible">Agregarlos como disponibles</option>
+           </select>
+           @if (!confirmado) {}
+         </section>
+       }
+       @if (conflictos && !cambiosPendientes) { <p class="error">Puedes resolver los conflictos o importar el resto; las filas con tipo sin resolver no se agregarán. La selección solo afecta este lote.</p> }
+       @if (cambiosPendientes) { <p class="selection-notice" role="status">Hay cambios pendientes. Pulsa «Confirmar selecciones» para actualizar la revisión antes de importar.</p> }
+      <nav class="sections" aria-label="Contenido de la vista previa">
+        <button type="button" [class.active]="seccion === 'equipos'" [attr.aria-pressed]="seccion === 'equipos'" (click)="seccion = 'equipos'">Equipos <span>{{ vista.equipos }}</span></button>
+        <button type="button" [class.active]="seccion === 'tipos'" [attr.aria-pressed]="seccion === 'tipos'" (click)="seccion = 'tipos'">Tipos de equipo <span>{{ vista.tipos.length }}</span>@if (conflictos) { <span class="review-count">{{ conflictos }} por revisar</span> }</button>
+      </nav>
+      @if (seccion === 'equipos') {
+        <section aria-labelledby="detalle-import-title">
+          <div class="equipment-toolbar">
+            <div><h3 id="detalle-import-title">{{ confirmado ? 'Equipos procesados' : 'Equipos del archivo' }}</h3><p>{{ equiposFiltrados.length }} de {{ vista.equipos }} equipos · {{ confirmado ? 'Carga confirmada' : 'Los existentes se mostrarán sin cambios' }}</p></div>
+            <label class="equipment-search">Buscar equipo o empleado<input type="search" placeholder="Service Tag, hostname, tipo, nombre o payroll…" [(ngModel)]="busquedaEquipos" (ngModelChange)="filtrarEquipos()" /></label>
+          </div>
+     
+          <div class="table-wrap equipment-table" tabindex="0" aria-label="Equipos que contiene el archivo"><table><thead><tr><th>Service Tag</th><th>Hostname</th><th>Categoría</th><th>Tipo</th><th>Empleado asignado</th><th>Estado</th></tr></thead><tbody>
+            @for (equipo of equiposVisibles; track equipo.fila) {
+              <tr [class.needs-review]="!equipo.validado && !cambiosPendientes">
+                <td><strong>{{ equipo.service_tag || 'Sin Service Tag' }}</strong><small>Fila {{ equipo.fila }}</small>@if (equipo.existente) { <small class="existing-notice">Ya existe · no se modificará</small> }</td>
+                <td class="equipment-host">{{ equipo.hostname || 'Sin hostname' }}</td>
+                <td><span class="badge">{{ cambiosPendientes ? 'Por confirmar' : equipo.categoria || 'Sin categoría' }}</span></td>
+                <td>{{ cambiosPendientes ? 'Confirmar selecciones' : equipo.tipo || 'Sin tipo' }}</td>
+                <td class="employee-cell"><strong>{{ equipo.empleado || (equipo.estado === 'Por revisar' ? 'Revisar payroll' : equipo.payroll !== null ? 'Empleado sin nombre registrado' : 'Sin asignar') }}</strong>
+                  @if (equipo.payroll_excel !== null) { <small>Payroll: {{ equipo.payroll_excel }}</small> }
+                </td>
+                <td><span class="badge assignment" [class.assigned]="equipo.estado === 'Asignado'">{{ equipo.estado }}</span>
+                  @if (!equipo.validado && !cambiosPendientes) { <small class="row-observation">{{ equipo.observacion || 'Pendiente de confirmar.' }}</small> }
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="6" class="empty">No hay equipos que coincidan con la búsqueda.</td></tr> }
+          </tbody></table></div>
+          <div class="equipment-pagination">
+            <label>Por página <select [(ngModel)]="porPaginaEquipos" (ngModelChange)="paginaEquipos = 1" aria-label="Equipos por página"><option [ngValue]="25">25</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label>
+            <nav class="pagination" aria-label="Páginas de equipos"><button type="button" [disabled]="paginaEquipos <= 1" (click)="paginaEquipos = paginaEquipos - 1">Anterior</button><span>{{ paginaEquipos }} / {{ paginasEquipos }}</span><button type="button" [disabled]="paginaEquipos >= paginasEquipos" (click)="paginaEquipos = paginaEquipos + 1">Siguiente</button></nav>
+          </div>
+        </section>
+      }
+      @if (seccion === 'tipos') {
+      <div class="table-wrap" tabindex="0" aria-label="Revisión de tipos y categorías"><table><thead><tr><th>DeviceType / categoría del Excel</th><th>Tipo a importar</th><th>Equipos / filas</th><th>Resultado validado</th></tr></thead><tbody>
+        @for (tipo of tiposVisibles; track tipo.clave) {
+          <tr [class.conflict]="tipo.accion === 'CONFLICTO' && !cambiosPendientes">
+            <td><strong>{{ tipo.tipo || 'Sin tipo' }}</strong><small>{{ tipo.categoria_excel }}</small></td>
+            <td class="type-picker"><select [attr.aria-label]="'Tipo del catálogo para ' + (tipo.tipo || 'filas sin tipo')" [ngModel]="selecciones.get(tipo.clave) ?? 0" (ngModelChange)="elegirTipo(tipo, $event)" [disabled]="analizando || confirmando || confirmado">
+              <option [ngValue]="0">Usar tipo del Excel (crear si es nuevo)</option>
+              @if (seleccionNoDisponible(tipo.clave)) { <option [ngValue]="selecciones.get(tipo.clave)" disabled>Selección no disponible: elige otro tipo</option> }
+              @for (opcion of vista.catalogo; track opcion.id) { <option [ngValue]="opcion.id" [disabled]="opcion.categoria !== 'EQUIPMENT' && opcion.categoria !== 'CELLPHONE'">{{ opcion.nombre }} · {{ opcion.categoria }}</option> }
+            </select><small>{{ tipo.categoria_catalogo ? 'Categoría original del catálogo: ' + tipo.categoria_catalogo : 'Sin coincidencia única en el catálogo' }}</small></td>
+            <td>{{ tipo.cantidad }}<small>Filas {{ tipo.filas.slice(0, 12).join(', ') }}{{ tipo.filas.length > 12 ? '…' : '' }}</small></td>
+            <td><span class="badge" [class.new]="tipo.accion === 'NUEVO'">{{ cambiosPendientes ? 'Pendiente de confirmar' : tipo.accion === 'CONFLICTO' ? 'Revisar' : tipo.accion === 'NUEVO' ? (confirmado ? 'Creado' : 'Nuevo') : tipo.accion === 'SELECCIONADO' ? 'Seleccionado' : 'Coincide' }}</span>
+              @if (!cambiosPendientes) { @if (tipo.tipo_destino) { <strong class="destination">{{ tipo.tipo_destino }} · {{ tipo.categoria_destino }}</strong> }<small>{{ confirmado && tipo.accion === 'NUEVO' ? 'Tipo agregado al catálogo.' : tipo.detalle }}</small> }
+            </td>
+          </tr>
+        }
+      </tbody></table></div>
+      @if (paginas > 1) { <nav class="pagination" aria-label="Páginas de tipos"><button type="button" [disabled]="pagina <= 1" (click)="pagina = pagina - 1">Anterior</button><span>{{ pagina }} / {{ paginas }}</span><button type="button" [disabled]="pagina >= paginas" (click)="pagina = pagina + 1">Siguiente</button></nav> }
+      }
+      @if (vista.advertencias.length) { <div class="warnings" role="status"><strong>Advertencias informativas</strong><ul>@for (advertencia of vista.advertencias; track $index) { <li>{{ advertencia }}</li> }</ul></div> }
+      @if (vista.errores.length) { <div class="errors" role="alert"><strong>Estas filas con error no se agregarán; las demás filas válidas sí pueden importarse</strong><ul>@for (detalle of vista.errores; track $index) { <li>{{ detalle }}</li> }</ul></div> }
+      @if (!confirmado && vista.puede_confirmar) { <p class="ready">La carga está lista para confirmar. Se crearán los equipos nuevos y tipos indicados; los Service Tags existentes se mostrarán con sus datos actuales y no se modificarán.</p> }
+    }
+  </div>
+  <footer><span>{{ confirmado ? 'Lote guardado.' : 'Nada se guarda hasta confirmar.' }}</span><div><button type="button" [disabled]="confirmando" (click)="cerrar()">{{ confirmado ? 'Cerrar' : 'Cancelar' }}</button>@if (!confirmado) { <button type="button" [disabled]="analizando || confirmando" (click)="revisar()">{{ cambiosPendientes ? 'Confirmar selecciones' : 'Revisar de nuevo' }}</button><button class="primary" type="button" [disabled]="!puedeConfirmar" (click)="confirmar()">Confirmar importación</button> }</div></footer>
+</dialog>

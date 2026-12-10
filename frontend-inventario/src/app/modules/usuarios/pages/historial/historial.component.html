@@ -12,10 +12,10 @@
   <div class="toolbar-panel">
     <div class="toolbar">
       <label class="search-field">
-        <span>Buscar movimiento</span>
         <input
           class="search-input"
           type="search"
+          appSearchClear
           [(ngModel)]="termino"
           (ngModelChange)="buscar()"
           placeholder="Usuario, equipo o detalle..."
@@ -61,14 +61,14 @@
           <tr *ngFor="let registro of registrosFiltrados">
             <td class="id-cell">{{ numeroRegistro(registro) }}</td>
             <td class="date-cell">{{ formatearFecha(registro.Fecha) }}</td>
-            <td class="user-cell">{{ registro.Usuario || extractUsuario(registro.Detalle) || 'Sistema' }}</td>
+            <td class="user-cell" [class.system-actor]="esFirmaCartaPorArchivo(registro)">{{ usuarioVisible(registro) }}</td>
             <td><span class="module-badge">{{ getModulo(registro) }}</span></td>
             <td>
               <app-badge [status]="mapAccion(registro.Accion)"></app-badge>
             </td>
             <td class="detail-cell">
               <strong *ngIf="getEquipoReferenciado(registro) as serviceTag">{{ serviceTag }} · </strong>
-              {{ registro.Detalle || 'Sin detalle' }}
+              {{ detalleVisible(registro) }}
             </td>
           </tr>
         </tbody>
@@ -82,6 +82,19 @@
         <p>Prueba con otro término o selecciona un módulo diferente.</p>
       </div>
     </ng-template>
+
+    @if (totalAcciones > 0) {
+      <nav class="history-pagination" aria-label="Paginación del historial">
+        <span class="pagination-range" aria-live="polite">
+          Mostrando {{ inicioRangoAcciones }}–{{ finRangoAcciones }} de {{ totalAcciones }}
+        </span>
+        <div class="pagination-controls">
+          <button type="button" class="pagination-button" [disabled]="paginaActual === 1 || cargando" (click)="cambiarPagina(paginaActual - 1)">Anterior</button>
+          <span class="pagination-page">Página {{ paginaActual }} de {{ totalPaginas || 1 }}</span>
+          <button type="button" class="pagination-button" [disabled]="paginaActual >= totalPaginas || cargando" (click)="cambiarPagina(paginaActual + 1)">Siguiente</button>
+        </div>
+      </nav>
+    }
   </section>
 
   <ng-template #loading>

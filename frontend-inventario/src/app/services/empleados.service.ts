@@ -3,6 +3,16 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Empleado, ApiResponse } from '../models/empleados.model';
 
+export interface EmpleadosPreview {
+  filas: { fila: number; payroll: number | null; nombre: string | null; usuario: string | null; departamento: string | null; manager: string | null; accion: string; error: string | null }[];
+  departamentosNuevos: string[];
+  nuevos: number;
+  actualizados: number;
+  sinCambios: number;
+  errores: number;
+  departamentos?: { departamento: string; managerActual: string | null; managerPropuesto: string | null; managers: string[]; requiereSeleccion: boolean; accion: string; referenciaActual: string; referenciaPropuesta: string | null; referenciaEditable: boolean }[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -30,10 +40,16 @@ export class EmpleadosService {
   eliminar(payroll: number): Observable<ApiResponse<any>> {
     return this.http.delete<ApiResponse<any>>(`${this.apiUrl}/${payroll}`);
   }
-  CargarExcel(archivo: File): Observable<any> {
+  previsualizarExcel(archivo: File): Observable<EmpleadosPreview> {
+    const data = new FormData();
+    data.append('archivo', archivo);
+    return this.http.post<EmpleadosPreview>(`${this.apiUrl}/previsualizar-excel`, data);
+  }
+
+  CargarExcel(archivo: File, referencias: Record<string, string> = {}): Observable<any> {
     const formData = new FormData();
     formData.append('archivo', archivo);
-    
+    formData.append('managers_departamento', JSON.stringify(referencias));
 
     return this.http.post<any>(`${this.apiUrl}/cargar-excel`, formData);
   }

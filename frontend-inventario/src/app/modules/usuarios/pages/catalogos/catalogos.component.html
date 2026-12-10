@@ -2,67 +2,9 @@
   <div class="module-toolbar">
     <div>
       <h2>Catálogos del sistema</h2>
+      <p class="module-description">Administra responsables, departamentos y catálogos del inventario.</p>
     </div>
-  </div>
-
-  <div class="catalog-grid">
-    <article class="catalog-box">
-      <h3>Tipos de equipo</h3>
-      <form [formGroup]="tipoForm" (ngSubmit)="guardarTipo()" class="mini-form">
-        <input formControlName="nombre" placeholder="Nombre del tipo" />
-        <button type="submit" class="primary-btn" (click)="guardarTipo()">Guardar</button>
-      </form>
-      <div class="list-stack">
-        @for (tipo of tiposEquipo; track tipo.Id) {
-          <div class="list-item">
-            <span>{{ tipo.Nombre_Tipo_Equipo }}</span>
-            <div>
-              <button type="button" class="ghost-btn" (click)="editarTipo(tipo)">Editar</button>
-              <button type="button" class="danger-btn" (click)="eliminarTipo(tipo)">Eliminar</button>
-            </div>
-          </div>
-        }
-      </div>
-    </article>
-
-    <article class="catalog-box">
-      <h3>Proyectos</h3>
-      <form [formGroup]="proyectoForm" (ngSubmit)="guardarProyecto()" class="mini-form">
-        <input formControlName="nombre" placeholder="Nombre del proyecto" />
-        <button type="submit" class="primary-btn" (click)="guardarProyecto()">Guardar</button>
-      </form>
-      <div class="list-stack">
-        @for (proyecto of proyectos; track proyecto.Id) {
-          <div class="list-item">
-            <span>{{ proyecto.Nombre_Proyecto }}</span>
-            <div>
-              <button type="button" class="ghost-btn" (click)="editarProyecto(proyecto)">Editar</button>
-              <button type="button" class="danger-btn" (click)="eliminarProyecto(proyecto)">Eliminar</button>
-            </div>
-          </div>
-        }
-      </div>
-    </article>
-
-    <article class="catalog-box">
-      <h3>Departamentos</h3>
-      <form [formGroup]="departamentoForm" (ngSubmit)="guardarDepartamento()" class="mini-form double">
-        <input formControlName="nombre" placeholder="Departamento" />
-        <input formControlName="manager" placeholder="Manager" />
-        <button type="submit" class="primary-btn" (click)="guardarDepartamento()">Guardar</button>
-      </form>
-      <div class="list-stack">
-        @for (departamento of departamentos; track departamento.Id) {
-          <div class="list-item">
-            <span>{{ departamento.Nombre_Departamento }} · {{ departamento.Manager_Asignado }}</span>
-            <div>
-              <button type="button" class="ghost-btn" (click)="editarDepartamento(departamento)">Editar</button>
-              <button type="button" class="danger-btn" (click)="eliminarDepartamento(departamento)">Eliminar</button>
-            </div>
-          </div>
-        }
-      </div>
-    </article>
+    <button type="button" class="primary-btn create-record" [disabled]="guardandoDepartamento || eliminandoDepartamento || guardandoAuxiliar" (click)="nuevoRegistro()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>{{ vistaCatalogo === 'tipos' ? 'Nuevo tipo' : vistaCatalogo === 'proyectos' ? 'Nuevo proyecto' : 'Nuevo departamento' }}</button>
   </div>
 
   @if (mensaje) {
@@ -71,4 +13,71 @@
   @if (error) {
     <app-alert type="error" title="No se pudo completar la operación" [message]="error" (dismissed)="error = ''" />
   }
+
+  @if (mensajeDepartamento) { <app-alert type="success" [message]="mensajeDepartamento" (dismissed)="mensajeDepartamento = ''" /> }
+  @if (errorDepartamento && !editorDepartamento.open) { <app-alert type="error" [message]="errorDepartamento" (dismissed)="errorDepartamento = ''" /> }
+
+  <nav class="catalog-tabs" aria-label="Organizar por">
+    <button type="button" [class.active]="vistaCatalogo === 'managers'" [attr.aria-pressed]="vistaCatalogo === 'managers'" (click)="cambiarCatalogo('managers')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3 M17 4a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 4v3"/></svg>Managers</button>
+    <button type="button" [class.active]="vistaCatalogo === 'departamentos'" [attr.aria-pressed]="vistaCatalogo === 'departamentos'" (click)="cambiarCatalogo('departamentos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V3h11v18 M15 9h5v12 M8 7h3 M8 11h3 M8 15h3 M2 21h20"/></svg>Departamentos <span>{{ departamentos.length }}</span></button>
+    <button type="button" [class.active]="vistaCatalogo === 'tipos'" [attr.aria-pressed]="vistaCatalogo === 'tipos'" (click)="cambiarCatalogo('tipos')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4 M8 21h8"/></svg>Tipos de equipo <span>{{ tiposEquipo.length }}</span></button>
+    <button type="button" [class.active]="vistaCatalogo === 'proyectos'" [attr.aria-pressed]="vistaCatalogo === 'proyectos'" (click)="cambiarCatalogo('proyectos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6V4h6l3 3h9v13H3z"/></svg>Proyectos <span>{{ proyectos.length }}</span></button>
+  </nav>
+  @if (vistaCatalogo === 'managers') {
+    <app-managers-departamentos [departamentos]="departamentos" [cargando]="cargandoDepartamentos" [error]="errorDepartamentos"
+    [bloqueado]="guardandoDepartamento || eliminandoDepartamento" (actualizar)="cargarDepartamentos()"
+    (editarDepartamento)="editarDepartamento($event)" (managerActualizado)="managerGuardado($event)" />
+  } @else if (vistaCatalogo === 'departamentos') {
+    <section class="department-directory" aria-label="Directorio de departamentos">
+      <div class="directory-toolbar"><label><span class="sr-only">Buscar departamento o responsable</span><input type="search" appSearchClear [value]="busquedaDepartamento" (input)="buscarDepartamento($event)" placeholder="Buscar departamento o responsable…" /></label><small>Orden alfabético · {{ departamentosFiltrados.length }} departamentos</small></div>
+      @if (cargandoDepartamentos) { <p class="directory-state" role="status">Cargando departamentos…</p> }
+      @else if (errorDepartamentos) { <div class="directory-state" role="alert"><p>{{ errorDepartamentos }}</p><button class="ghost-btn" type="button" (click)="cargarDepartamentos()">Reintentar</button></div> }
+      @else {
+        <div class="department-table-wrap"><table class="department-table"><thead><tr><th scope="col">Departamento</th><th scope="col">Responsable</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>
+          @for (departamento of departamentosVisibles; track departamento.Id) {
+            <tr><th scope="row"><button class="department-name-link" type="button" (click)="editarDepartamento(departamento)">{{ departamento.Nombre_Departamento }}</button></th><td>{{ departamento.Manager_Asignado || 'Sin responsable' }}</td><td><div class="department-row-actions"><button class="ghost-btn" type="button" [disabled]="guardandoDepartamento || eliminandoDepartamento" (click)="editarDepartamento(departamento)" [attr.aria-label]="'Editar ' + departamento.Nombre_Departamento">Editar</button><button class="danger-btn" type="button" [disabled]="guardandoDepartamento || eliminandoDepartamento" (click)="eliminarDepartamento(departamento)" [attr.aria-label]="'Eliminar ' + departamento.Nombre_Departamento">Eliminar</button></div></td></tr>
+          } @empty { <tr><td colspan="3" class="directory-state">No hay departamentos que coincidan.</td></tr> }
+        </tbody></table></div>
+        <div class="directory-pagination"><span>{{ departamentosFiltrados.length }} resultados</span><nav aria-label="Páginas de departamentos"><button class="ghost-btn" type="button" [disabled]="paginaDepartamento === 1" (click)="cambiarPaginaDepartamento(-1)">Anterior</button><span>{{ paginaDepartamento }} / {{ paginasDepartamento }}</span><button class="ghost-btn" type="button" [disabled]="paginaDepartamento === paginasDepartamento" (click)="cambiarPaginaDepartamento(1)">Siguiente</button></nav></div>
+      }
+    </section>
+  } @else {
+    <section class="department-directory" [attr.aria-label]="vistaCatalogo === 'tipos' ? 'Tipos de equipo' : 'Proyectos'">
+      <div class="directory-toolbar"><label><span class="sr-only">Buscar en el catálogo</span><input type="search" appSearchClear [value]="busquedaAuxiliar" (input)="buscarAuxiliar($event)" [placeholder]="vistaCatalogo === 'tipos' ? 'Buscar tipo o categoría…' : 'Buscar proyecto…'" /></label><small>{{ vistaCatalogo === 'tipos' ? 'La bandera aplica a todo el sistema' : 'Orden alfabético' }} · {{ registrosAuxiliares.length }} registros</small></div>
+      <div class="department-table-wrap"><table class="department-table"><thead><tr><th scope="col">{{ vistaCatalogo === 'tipos' ? 'Tipo de equipo' : 'Proyecto' }}</th>@if (vistaCatalogo === 'tipos') { <th scope="col">Categoría</th><th scope="col">Modelos</th> }<th scope="col"><span class="sr-only">Acciones</span></th></tr></thead><tbody>
+        @for (registro of registrosAuxiliaresVisibles; track registro.id) {
+          <tr><th scope="row"><button class="department-name-link" type="button" (click)="editarAuxiliar(registro.id)">{{ registro.nombre }}</button></th>@if (vistaCatalogo === 'tipos') { <td><span class="category-badge">{{ registro.categoria }}</span></td><td>@if (registro.noAplicaEnModelos) { <span class="visibility-unavailable" title="Los teléfonos no aparecen en Modelos">No aplica</span> } @else { <button type="button" class="visibility-flag" [class.visibility-flag-active]="registro.visibleEnModelos" [disabled]="tiposVisibilidadEnCambio.has(registro.id)" [attr.aria-pressed]="registro.visibleEnModelos" [attr.aria-label]="(registro.visibleEnModelos ? 'Desactivar ' : 'Activar ') + registro.nombre + ' en Modelos'" (click)="cambiarVisibilidadModelos(registro.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1c5-3 9 3 14 0v9c-5 3-9-3-14 0" /></svg><span>{{ registro.visibleEnModelos ? 'Activo' : 'Inactivo' }}</span></button> }</td> }<td><div class="department-row-actions"><button type="button" class="ghost-btn" (click)="editarAuxiliar(registro.id)" [attr.aria-label]="'Editar ' + registro.nombre">Editar</button><button type="button" class="danger-btn" (click)="eliminarAuxiliar(registro.id)" [attr.aria-label]="'Eliminar ' + registro.nombre">Eliminar</button></div></td></tr>
+        } @empty { <tr><td [attr.colspan]="vistaCatalogo === 'tipos' ? 4 : 2" class="directory-state">No hay registros que coincidan.</td></tr> }
+      </tbody></table></div>
+      <div class="directory-pagination"><span>{{ registrosAuxiliares.length }} resultados</span><nav aria-label="Páginas del catálogo"><button class="ghost-btn" type="button" [disabled]="paginaAuxiliar === 1" (click)="cambiarPaginaAuxiliar(-1)">Anterior</button><span>{{ paginaAuxiliar }} / {{ paginasAuxiliar }}</span><button class="ghost-btn" type="button" [disabled]="paginaAuxiliar === paginasAuxiliar" (click)="cambiarPaginaAuxiliar(1)">Siguiente</button></nav></div>
+    </section>
+  }
+
 </section>
+
+<dialog #editorDepartamento class="department-dialog" aria-labelledby="department-editor-title" (cancel)="$event.preventDefault(); cancelarDepartamento()">
+  <form [formGroup]="departamentoForm" (ngSubmit)="guardarDepartamento()" [attr.aria-busy]="guardandoDepartamento">
+    <header><div><h3 id="department-editor-title">{{ editando.departamento ? 'Editar departamento' : 'Nuevo departamento' }}</h3></div><button class="dialog-close" type="button" aria-label="Cerrar" [disabled]="guardandoDepartamento || eliminandoDepartamento" (click)="cancelarDepartamento()">×</button></header>
+    <div class="department-dialog-body mini-form">
+      <fieldset class="department-fields" [disabled]="guardandoDepartamento || eliminandoDepartamento">
+        <label><span>Nombre del departamento</span><input #nombreDepartamento formControlName="nombre" placeholder="Departamento" maxlength="100" /></label>
+        <label><span>Responsable del departamento</span><input formControlName="manager" placeholder="Sin responsable" maxlength="50" /></label>
+      </fieldset>
+      @if (errorDepartamento) { <p class="department-inline-error" role="alert">{{ errorDepartamento }}</p> }
+    </div>
+    <footer><button class="secondary-btn" type="button" [disabled]="guardandoDepartamento || eliminandoDepartamento" (click)="cancelarDepartamento()">Cancelar</button><button type="submit" class="primary-btn" [disabled]="guardandoDepartamento || eliminandoDepartamento" (click)="guardarDepartamento()">{{ guardandoDepartamento ? 'Guardando…' : 'Guardar cambios' }}</button></footer>
+  </form>
+</dialog>
+
+<dialog #editorAuxiliar class="department-dialog" aria-labelledby="auxiliary-editor-title" (cancel)="$event.preventDefault(); cerrarAuxiliar()">
+  @if (tipoEditorAuxiliar) {
+    <form [formGroup]="tipoEditorAuxiliar === 'tipos' ? tipoForm : proyectoForm" (ngSubmit)="guardarAuxiliar()" [attr.aria-busy]="guardandoAuxiliar">
+      <header><h3 id="auxiliary-editor-title">{{ tipoEditorAuxiliar === 'tipos' ? (editando.tipo ? 'Editar tipo de equipo' : 'Nuevo tipo de equipo') : (editando.proyecto ? 'Editar proyecto' : 'Nuevo proyecto') }}</h3><button class="dialog-close" type="button" aria-label="Cerrar" [disabled]="guardandoAuxiliar" (click)="cerrarAuxiliar()">×</button></header>
+      <div class="department-dialog-body mini-form"><fieldset class="department-fields" [disabled]="guardandoAuxiliar">
+        <label><span>{{ tipoEditorAuxiliar === 'tipos' ? 'Nombre del tipo' : 'Nombre del proyecto' }}</span><input #nombreAuxiliar formControlName="nombre" maxlength="100" autocomplete="off" /></label>
+        @if (tipoEditorAuxiliar === 'tipos') { <label><span>Categoría</span><select formControlName="categoria"><option value="EQUIPMENT">Equipos</option><option value="CELLPHONE">Teléfonos</option></select></label> }
+      </fieldset>@if (errorAuxiliar) { <p class="department-inline-error" role="alert">{{ errorAuxiliar }}</p> }</div>
+      <footer><button class="secondary-btn" type="button" [disabled]="guardandoAuxiliar" (click)="cerrarAuxiliar()">Cancelar</button><button class="primary-btn" type="submit" [disabled]="guardandoAuxiliar" (click)="guardarAuxiliar()">{{ guardandoAuxiliar ? 'Guardando…' : 'Guardar cambios' }}</button></footer>
+    </form>
+  }
+</dialog>

@@ -1,124 +1,111 @@
-<section class="modelos-page">
+<main class="modelos-page">
   <header class="page-header">
-    <div class="page-heading">
-      <h1>Modelos</h1>
-    </div>
-    <div class="summary-card" *ngIf="!cargando && datosDashboard">
-      <span class="summary-icon" aria-hidden="true">▦</span>
-      <span class="summary-copy">
-        <small>Equipos registrados</small>
-        <strong>{{ totalModelos('latitude') + totalModelos('optiplex') + totalModelos('precision') }}</strong>
-      </span>
-      <span class="summary-divider" aria-hidden="true"></span>
-    </div>
+    <div><h1>Modelos de equipos</h1></div>
   </header>
 
-  <div *ngIf="cargando" class="state-card">
-    <span class="spinner" aria-hidden="true"></span>
-    Cargando resumen...
-  </div>
+  @if (cargando) { <div class="state-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando modelos del inventario…</div> }
+  @if (error) { <div class="error-message" role="alert">{{ error }}</div> }
+  @if (!cargando && datosDashboard; as datos) {
+    <section class="metrics" aria-label="Resumen del inventario">
+      <div class="summary-card"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H3z M8 21h8 M12 17v4" /></svg></span><div><small>Equipos en inventario</small><strong>{{ datos.totales.equipos | number }}</strong></div></div>
+      <div class="summary-card"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z M3 12l9 5 9-5 M3 16l9 5 9-5" /></svg></span><div><small>Modelos registrados</small><strong>{{ datos.totales.modelos | number }}</strong></div></div>
+      <div class="summary-card"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" /></svg></span><div><small>Tipos de equipo</small><strong>{{ datos.totales.tipos | number }}</strong></div></div>
+    </section>
 
-  <div *ngIf="error" class="alert alert-danger" role="alert">
-    {{ error }}
-  </div>
-
-  <div *ngIf="!cargando && datosDashboard" class="grid">
-    <article class="panel" *ngFor="let categoria of categorias" [attr.data-category]="categoria.key">
-      <div class="panel-header">
-        <div class="category-title">
-          <span class="category-mark" aria-hidden="true">{{ categoria.titulo.charAt(0) }}</span>
-          <span>
-            <h2>{{ categoria.titulo }}</h2>
-          </span>
-        </div>
-        <span class="category-total">
-          <strong>{{ totalModelos(categoria.key) }}</strong>
-          <small>equipos</small>
-        </span>
+    <section class="catalog-tools" aria-label="Buscar y filtrar modelos">
+      <div class="toolbar">
+        <label class="search-field"><span class="input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6" /></svg><input type="search" appSearchClear [(ngModel)]="busqueda" (ngModelChange)="aplicarFiltros()" placeholder="Marca, modelo o tipo de equipo…" /></span></label>
+        <label class="type-filter"><span>Tipo de equipo</span><select class="type-select" [ngModel]="tipoSeleccionado" (ngModelChange)="seleccionarTipo($event)"><option value="">Todos los tipos ({{ datos.totales.tipos }})</option>@for (tipo of datos.tipos; track tipo.clave) {<option [value]="tipo.clave">{{ tipo.tipo || 'Sin tipo' }} ({{ tipo.cantidad }})</option>}</select></label>
+        @if (busqueda || tipoSeleccionado) { <button type="button" (click)="limpiarFiltros()">Limpiar</button> }
       </div>
+    </section>
 
-      <div class="hostname-box">
-        <div class="hostname-item">
-          <span class="hostname-icon" aria-hidden="true">↙</span>
-          <span>Último registrado</span>
-          <strong>{{ getHostname(categoria.key).ultimo }}</strong>
-        </div>
-        <div class="hostname-item next">
-          <span class="hostname-icon" aria-hidden="true">↗</span>
-          <span>Siguiente hostname</span>
-          <strong>{{ getHostname(categoria.key).siguiente }}</strong>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table class="models-table">
-          <thead>
-            <tr class="model-row">
-              <th>Modelo</th>
-              <th class="cantidad">Equipos</th>
-            </tr>
-          </thead>
-          <tbody>
-            <ng-container *ngFor="let modelo of getModelos(categoria.key)">
-              <tr>
-                <td>
-                  <button
-                    type="button"
-                    class="model-toggle"
-                    [attr.aria-expanded]="modeloExpandido === modelo.Model"
-                    (click)="alternarModelo(modelo.Model)"
-                  >
-                    <span class="expand-mark" aria-hidden="true">{{ modeloExpandido === modelo.Model ? '−' : '+' }}</span>
-                    <span class="model-name">{{ modelo.Model }}</span>
-                    
-                  </button>
-                </td>
-                <td class="cantidad"><span class="model-count">{{ modelo.Cantidad }}</span></td>
-              </tr>
-              <tr *ngIf="modeloExpandido === modelo.Model">
-                <td colspan="2" class="model-detail-cell">
-                  <p *ngIf="modelosCargando.has(modelo.Model)" class="model-detail-state">
-                    <span class="spinner small" aria-hidden="true"></span>
-                    Cargando equipos…
-                  </p>
-                  <p *ngIf="erroresPorModelo[modelo.Model]" class="model-detail-state error" role="alert">
-                    {{ erroresPorModelo[modelo.Model] }}
-                    <button type="button" (click)="reintentarModelo(modelo.Model)">Reintentar</button>
-                  </p>
-                  <div class="table-wrap" *ngIf="!modelosCargando.has(modelo.Model) && !erroresPorModelo[modelo.Model]">
-                    <div class="expanded-heading">
-                      <strong>Equipos de {{ modelo.Model }}</strong>
-                      <span>{{ equiposPorModelo[modelo.Model]?.length ?? 0 }} registros</span>
-                    </div>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Tipo de equipo</th>
-                          <th>Hostname</th>
-                          <th>Service Tag</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr *ngFor="let equipo of equiposPorModelo[modelo.Model]">
-                          <td>{{ equipo.Tipo_Equipo }}</td>
-                          <td>{{ equipo.Hostname || 'Sin hostname' }}</td>
-                          <td>{{ equipo.Service_Tag }}</td>
-                        </tr>
-                        <tr *ngIf="equiposPorModelo[modelo.Model]?.length === 0">
-                          <td colspan="3" class="empty">No hay equipos para este modelo.</td>
-                        </tr>
-                      </tbody>
-                    </table>
+    @for (grupo of gruposPagina; track grupo.tipo.clave) {
+      <section class="type-section" [attr.aria-label]="grupo.tipo.tipo || 'Sin tipo'">
+        <header class="type-heading"><h2>{{ grupo.tipo.tipo || 'Sin tipo' }}</h2><span>{{ grupo.modelos.length }} de {{ grupo.totalModelos }} modelos</span><span class="heading-line" aria-hidden="true"></span></header>
+        <div class="model-tiles">
+          @for (modelo of grupo.modelos; track modelo.clave) {
+            <article class="model-card">
+              <button class="model-open" type="button" (click)="abrirModelo(grupo.tipo, modelo)" aria-haspopup="dialog" aria-controls="modelo-dialog" [attr.aria-label]="'Ver equipos de ' + modelo.marca + ' ' + (modelo.modelo || 'Sin modelo')">
+                <span class="model-top"><span class="device-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v12H5z M2 20h20 M9 16v4 M15 16v4" /></svg></span><span class="model-identity"><small>{{ modelo.marca || 'Sin marca' }}</small><strong [title]="modelo.modelo">{{ modelo.modelo || 'Sin modelo' }}</strong></span><span class="quantity"><b>{{ modelo.cantidad | number }}</b><small>equipos</small></span></span>
+              </button>
+              <span class="model-assignment"><span><i class="status-dot" aria-hidden="true"></i>{{ modelo.asignados }} asignados</span><span>{{ modelo.disponibles }} sin empleado</span></span>
+              <div class="hostname-preview">
+                @for (serie of modelo.series.slice(0, 2); track serie.prefijo) {
+                  <div class="hostname-pair">
+                    <div class="next-host"><span class="next-label">Siguiente hostname</span><div class="host-value"><code>{{ serie.siguiente || 'No disponible' }}</code><ng-container [ngTemplateOutlet]="botonCopiar" [ngTemplateOutletContext]="{ $implicit: serie.siguiente }" /></div></div>
+                    <span class="last-host">{{ serie.hostname_base ? 'Actual' : 'Último' }} <code>{{ serie.hostname_base || serie.ultimo }}</code></span>
+                    @if (serie.hostname_base && !serie.inicia_consecutivo) { <span class="last-host">Último consecutivo <code>{{ serie.ultimo }}</code></span> }
                   </div>
-                </td>
-              </tr>
-            </ng-container>
-            <tr *ngIf="getModelos(categoria.key).length === 0">
-              <td colspan="2" class="empty">Sin registros</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </article>
-  </div>
-</section>
+                } @empty { <div class="hostname-unavailable"><span>Siguiente hostname</span><strong>Sin hostname registrado</strong><small>Agrega un hostname al equipo para obtener una sugerencia.</small></div> }
+                @if (modelo.series.length > 2) { <span class="extra-series">Ver las {{ modelo.series.length }} series de hostname</span> }
+              </div>
+              <span class="model-footer" aria-hidden="true"><span>Ver equipos</span><svg viewBox="0 0 24 24"><path d="M5 12h14 M13 6l6 6-6 6" /></svg></span>
+            </article>
+          }
+        </div>
+      </section>
+    } @empty {
+      <div class="state-card empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6" /></svg><strong>{{ datos.totales.equipos ? 'No encontramos modelos con estos filtros' : 'No hay modelos en el inventario actual' }}</strong><p>{{ datos.totales.equipos ? 'Prueba otra marca, modelo o tipo de equipo.' : 'Aquí aparecerán los modelos al registrar equipos.' }}</p>@if (busqueda || tipoSeleccionado) { <button type="button" (click)="limpiarFiltros()">Mostrar todos</button> }</div>
+    }
+    @if (totalModelosFiltrados) {
+      <nav class="pagination catalog-pagination" aria-label="Páginas de modelos"><span>{{ primerModelo }}–{{ ultimoModelo }} de {{ totalModelosFiltrados }} modelos</span><div><button type="button" [disabled]="paginaModelos === 1" (click)="cambiarPaginaModelos(-1)" aria-label="Página anterior de modelos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg></button><span>{{ paginaModelos }} / {{ totalPaginasModelos }}</span><button type="button" [disabled]="paginaModelos === totalPaginasModelos" (click)="cambiarPaginaModelos(1)" aria-label="Página siguiente de modelos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg></button></div></nav>
+    }
+  }
+  @if (avisoCopia && !modeloActivo) {
+    <div class="copy-toast" [class.copy-error]="errorCopia" role="status" aria-live="polite"><strong>{{ avisoCopia }}</strong>@if (copiadoHostname) { <code>{{ copiadoHostname }}</code> }</div>
+  }
+</main>
+
+<dialog #detalleModelo id="modelo-dialog" class="model-dialog" aria-labelledby="modelo-dialog-title" (cancel)="$event.preventDefault(); cerrarModelo()">
+  <header class="dialog-header"><div><small>{{ modeloActivo?.tipo?.tipo || 'Equipos del modelo' }} · {{ modeloActivo?.modelo?.marca || 'Sin marca' }}</small><h2 id="modelo-dialog-title">{{ modeloActivo?.modelo?.modelo || 'Sin modelo' }}</h2></div><button class="icon-button" type="button" (click)="cerrarModelo()" aria-label="Cerrar equipos del modelo" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12 M6 18 18 6" /></svg></button></header>
+  @if (modeloActivo; as activo) {
+    <div class="dialog-content">
+      <section class="series-section" aria-label="Consecutivos de hostname">
+        <div class="section-heading"><h3>Siguiente hostname</h3></div>
+        <div class="series-layout" tabindex="0" aria-label="Series de hostname del modelo">
+          @for (serie of activo.modelo.series; track serie.prefijo) {
+            <div class="series-card">
+              <div class="next-host"><span class="next-label">{{ serie.inicia_consecutivo ? 'Nuevo Hostname' : (serie.prefijo ? 'Serie ' + serie.prefijo : 'Serie numérica') }}</span><div class="host-value"><code>{{ serie.siguiente || 'No disponible' }}</code><ng-container [ngTemplateOutlet]="botonCopiar" [ngTemplateOutletContext]="{ $implicit: serie.siguiente }" /></div></div>
+              <div class="series-meta"><small>{{ serie.hostname_base ? 'Hostname actual' : 'Último Hostname' }}</small><code>{{ serie.hostname_base || serie.ultimo }}</code>@if (serie.hostname_base && !serie.inicia_consecutivo) { <small>Último Hostname: {{ serie.ultimo }}</small> }<small>{{ serie.cantidad }} equipos</small>@if (!serie.siguiente) {  }</div>
+            </div>
+          }
+          @empty { <p class="no-sequence">No hay un hostname registrado para proponer el siguiente.</p> }
+        </div>
+        @if (activo.modelo.sin_hostname || activo.modelo.sin_consecutivo) { <p class="hostname-note">@if (activo.modelo.sin_hostname) { {{ activo.modelo.sin_hostname }} equipos sin hostname. } @if (activo.modelo.sin_consecutivo) { {{ activo.modelo.sin_consecutivo }} sin número final: su nombre actual se usa como base. }</p> }
+      </section>
+      <div class="equipment-tools"><div><h3>Equipos del modelo</h3></div><label class="input-wrap"><span class="sr-only">Buscar equipo por hostname, Service Tag, empleado o ubicación</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6" /></svg><input type="search" appSearchClear [(ngModel)]="busquedaEquipo" (ngModelChange)="filtrarEquipos()" placeholder="Hostname, Service Tag, empleado…" /></label></div>
+      @if (modelosCargando.has(activo.modelo.clave)) { <p class="state-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando equipos…</p> }
+      @else if (erroresPorModelo[activo.modelo.clave]) { <div class="error-message" role="alert">{{ erroresPorModelo[activo.modelo.clave] }}<button type="button" (click)="reintentarModelo()">Reintentar</button></div> }
+      @else {
+        <div class="equipment-list">
+          @if (equiposFiltrados.length) {
+            <div class="equipment-list-header" aria-hidden="true"><span>Hostname · Marca · Modelo</span><span>Estado</span><span>Empleado</span></div>
+          }
+          @for (equipo of equiposVisibles; track equipo.service_tag) {
+            <a class="equipment-row" [routerLink]="['/equipos', equipo.service_tag]">
+              <span class="equipment-identity"><strong>{{ equipo.hostname || 'Sin hostname' }}</strong><small>{{ equipo.marca || 'Sin marca' }} · {{ equipo.modelo || 'Sin modelo' }}</small></span>
+              <span class="equipment-state"><span class="sr-only">Estado: </span><span class="equipment-status">{{ equipo.estado }}</span></span>
+              <span class="equipment-owner"><span class="sr-only">Empleado: </span><strong>{{ equipo.empleado || 'Sin empleado asignado' }}</strong></span>
+              <span class="sr-only">Abrir detalle del equipo {{ equipo.service_tag }}.</span>
+            </a>
+          } @empty { <div class="empty empty-equipment"><strong>{{ busquedaEquipo ? 'No hay equipos que coincidan con tu búsqueda.' : 'Este modelo ya no tiene equipos en el inventario actual.' }}</strong>@if (busquedaEquipo) { <button type="button" (click)="busquedaEquipo = ''; filtrarEquipos()">Limpiar búsqueda</button> }</div> }
+        </div>
+      }
+    </div>
+    @if (avisoCopia) { <div class="copy-feedback" [class.copy-error]="errorCopia" role="status" aria-live="polite"><strong>{{ avisoCopia }}</strong>@if (copiadoHostname) { <code>{{ copiadoHostname }}</code> }</div> }
+    <footer class="dialog-footer">
+ 
+      <label class="page-size">Por página <select [(ngModel)]="equiposPorPagina" (ngModelChange)="paginaEquipos = 1"><option [ngValue]="12">12</option><option [ngValue]="24">24</option><option [ngValue]="48">48</option></select></label>
+      @if (totalPaginasEquipos > 1) { <nav class="pagination" aria-label="Páginas de equipos"><button type="button" [disabled]="paginaEquipos === 1" (click)="cambiarPaginaEquipos(-1)">Anterior</button><span>{{ paginaEquipos }} / {{ totalPaginasEquipos }}</span><button type="button" [disabled]="paginaEquipos === totalPaginasEquipos" (click)="cambiarPaginaEquipos(1)">Siguiente</button></nav> }
+      <button type="button" (click)="cerrarModelo()">Cerrar</button>
+    </footer>
+  }
+</dialog>
+
+<ng-template #botonCopiar let-hostname>
+  <button class="copy-host" type="button" [class.copied]="!!hostname && copiadoHostname === hostname" [disabled]="!hostname || !!copiandoHostname" (click)="copiarHostname(hostname, $event)" [attr.aria-label]="hostname ? 'Copiar hostname ' + hostname : 'Sin hostname disponible para copiar'" [title]="hostname ? 'Copiar ' + hostname : 'Sin hostname disponible'">
+    <svg viewBox="0 0 24 24" aria-hidden="true">@if (hostname && copiadoHostname === hostname) { <path d="m5 12 4 4L19 6" /> } @else { <rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V4H4v12h4" /> }</svg>
+    <span>{{ hostname && copiadoHostname === hostname ? 'Copiado' : (hostname && copiandoHostname === hostname ? 'Copiando…' : 'Copiar') }}</span>
+  </button>
+</ng-template>

@@ -9,7 +9,8 @@ public sealed class ApiSessionMiddleware(RequestDelegate next)
     private static readonly Dictionary<string, string> PublicPaths = new(StringComparer.OrdinalIgnoreCase)
     {
         ["/api/status"] = "GET", ["/api/usuarios/login"] = "POST",
-        ["/api/usuarios/session"] = "GET", ["/api/usuarios/logout"] = "POST"
+        ["/api/usuarios/session"] = "GET", ["/api/usuarios/logout"] = "POST",
+        ["/api/avisos-eventos/activos"] = "GET"
     };
 
     public async Task InvokeAsync(HttpContext context, IUsuarioRepository usuarios)

@@ -1,0 +1,29 @@
+<dialog #ventana class="dashboard-operation" aria-labelledby="dashboard-operation-title" (cancel)="$event.preventDefault(); cerrar()" (keydown.escape)="escape($event)">
+  <header class="operation-header">
+    <div><h2 id="dashboard-operation-title">{{ operacion.titulo }}</h2></div>
+    <button class="close" type="button" [disabled]="ocupado || !!dialogs.currentDialog()" (click)="cerrar()" aria-label="Cerrar formulario">×</button>
+  </header>
+  <div class="operation-content" [attr.inert]="dialogs.currentDialog() ? '' : null" [attr.aria-busy]="ocupado">
+    @switch (operacion.modulo) {
+      @case ('empleados') { <app-empleados [accionDashboard]="operacion.accion" [registroDashboard]="operacion.registro" (guardadoDashboard)="completar($event)" (cancelarDashboard)="cerrar()" /> }
+      @case ('equipos') { <app-equipos [accionDashboard]="operacion.accion" [registroDashboard]="operacion.registro" (guardadoDashboard)="completar($event)" (cancelarDashboard)="cerrar()" /> }
+      @case ('lineas') { <app-lineas [accionDashboard]="operacion.accion" [registroDashboard]="operacion.registro" (guardadoDashboard)="completar($event)" (cancelarDashboard)="cerrar()" /> }
+      @case ('cartas') {
+        @if (cargando) { <p role="status">Cargando carta…</p> }
+        @if (error) { <p class="error" role="alert">{{ error }}</p><button type="button" (click)="cargarCarta()" [disabled]="cargando">Volver a cargar</button> }
+        @if (carta) { <app-carta-participantes [carta]="carta" (actualizada)="actualizarCarta($event)" (ocupado)="cartaOcupada = $event" /> }
+      }
+    }
+  </div>
+  <footer class="operation-footer" [attr.inert]="dialogs.currentDialog() ? '' : null">
+    <span class="save-status" role="status">{{ ocupado ? 'Guardando el movimiento…' : '' }}</span>
+    <div class="operation-actions">
+      <button class="btn-secondary" type="button" [disabled]="ocupado" (click)="cerrar()">{{ operacion.modulo === 'cartas' ? 'Cerrar' : 'Cancelar' }}</button>
+      @if (operacion.modulo !== 'cartas') {
+        <button class="btn-primary" type="button" [disabled]="!puedeGuardar" (click)="guardarMovimiento()">{{ textoGuardar }}</button>
+      }
+    </div>
+  </footer>
+  <app-dialog-host />
+  <app-email-sending />
+</dialog>

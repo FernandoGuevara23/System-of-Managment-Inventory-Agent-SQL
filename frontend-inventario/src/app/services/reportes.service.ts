@@ -45,6 +45,12 @@ export class ReportesService {
     return this.http.get<ApiResponse<ResumenVenta>>(`${this.apiUrl}/ventas/resumen`);
   }
 
+  descargarHistorial(kind: 'scrap' | 'donaciones' | 'produccion' | 'ventas', ids: number[], campos: string[]): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${kind}/descargar`, {
+      params: { ids: ids.join(','), campos: campos.join(',') }, responseType: 'blob'
+    });
+  }
+
   descargarReporteScrap(ids: number[]): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/scrap/descargar?ids=${ids.join(',')}`, {
       responseType: 'blob'
@@ -81,6 +87,11 @@ export class ReportesService {
   }
   descargarLineasPorCC_HC(): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/lineas/descargar_por_cc_hc`, {
+      responseType: 'blob'
+    });
+  }
+  descargarLineasPorCC_HC_Excel(): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/lineas/descargar_por_cc_hc_excel`, {
       responseType: 'blob'
     });
   }

@@ -47,7 +47,7 @@ public sealed class UsuariosController(IUsuarioRepository usuarios, WerkzeugPass
             new Claim(ClaimTypes.Name, usuario.UserName)
         ], CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true, AllowRefresh = true });
+            new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = false, AllowRefresh = true });
         return Ok(new { success = true, message = "Login exitoso", data = UsuarioDto.From(usuario) });
     }
 
@@ -98,46 +98,62 @@ public sealed class UsuariosController(IUsuarioRepository usuarios, WerkzeugPass
     {
         if (body.ValueKind != JsonValueKind.Object || !body.EnumerateObject().Any())
             return Error(400, "No se proporcionaron datos para actualizar");
-        var usuario = await usuarios.FindAsync(username);
-        if (usuario is null) return Error(400, "Usuario no encontrado");
-        var hasName = body.TryGetProperty("Nombre_Completo", out _);
-        var nombre = Text(body, "Nombre_Completo")?.Trim();
-        if (hasName && (string.IsNullOrEmpty(nombre) || nombre.Length > 150))
-            return Error(400, "El nombre completo es obligatorio y no puede exceder 150 caracteres");
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioActualId))
+            return Error(401, "No hay sesión activa");
+        var usuario = await usuarios.FindAsync(usuarioActualId);
+        if (usuario is null) return Error(401, "La cuenta ya no existe");
+        if (!string.Equals(username, usuario.UserName, StringComparison.OrdinalIgnoreCase))
+            return Error(403, "Solo puedes cambiar tu propia contraseña");
+        if (body.EnumerateObject().Any(property => property.Name != "password"))
+            return Error(400, "Solo se permite cambiar la contraseña");
         var password = Text(body, "password");
-        if (body.TryGetProperty("password", out var raw) && raw.ValueKind is not (JsonValueKind.String or JsonValueKind.Null or JsonValueKind.False)
-            || !string.IsNullOrEmpty(password) && password.EnumerateRunes().Count() < 6)
+        if (password is null || password.EnumerateRunes().Count() < 6)
             return Error(400, "La contraseña debe tener al menos 6 caracteres");
-        var changed = hasName && usuario.Nombre_Completo != nombre || !string.IsNullOrEmpty(password);
-        if (hasName) usuario.Nombre_Completo = nombre;
-        if (!string.IsNullOrEmpty(password)) usuario.Password_Hash = passwords.Hash(password);
-        if (changed)
-        {
-            usuario.Fecha_Actualizacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
-            await usuarios.SaveAsync(usuario);
-        }
-        return Ok(new { success = true, message = "Usuario actualizado exitosamente", data = UsuarioDto.From(usuario) });
+        usuario.Password_Hash = passwords.Hash(password);
+        usuario.Fecha_Actualizacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+        await usuarios.SaveAsync(usuario);
+        return Ok(new { success = true, message = "Contraseña actualizada correctamente", data = UsuarioDto.From(usuario) });
     }
 
     [HttpDelete("{id:int:min(0)}")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var result = await usuarios.DeleteAsync(id, int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
-        return result.Status == 200 ? Ok(new { success = true, message = result.Message }) : Error(result.Status, result.Message);
-    }
+    public IActionResult Delete(int id) => Error(403, "No se permite eliminar cuentas desde esta opción.");
 
     [HttpPut("{id:int:min(0)}/cambiar-contraseña")]
     public async Task<IActionResult> ChangePassword(int id, [FromBody] JsonElement body)
     {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioActualId))
+            return Error(401, "No hay sesión activa");
+        if (id != usuarioActualId)
+            return Error(403, "Solo puedes cambiar tu propia contraseña");
         var password = Text(body, "nuevaContraseña");
         if (string.IsNullOrEmpty(password)) password = Text(body, "nueva_contraseña");
         if (password is null || password.Trim().EnumerateRunes().Count() < 6)
             return Error(400, "La contraseña debe tener al menos 6 caracteres");
-        var usuario = await usuarios.FindAsync(id);
-        if (usuario is null) return Error(404, "Usuario no encontrado");
+        var usuario = await usuarios.FindAsync(usuarioActualId);
+        if (usuario is null) return Error(401, "La cuenta ya no existe");
         usuario.Password_Hash = passwords.Hash(password);
         usuario.Fecha_Actualizacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
         await usuarios.SaveAsync(usuario);
         return Ok(new { success = true, message = "Contraseña actualizada correctamente" });
+    }
+
+    [HttpPut("{id:int:min(0)}/cambiar-nombre")]
+    public async Task<IActionResult> ChangeName(int id, [FromBody] JsonElement body)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioActualId))
+            return Error(401, "No hay sesión activa");
+        if (id != usuarioActualId)
+            return Error(403, "Solo puedes cambiar el nombre de tu propia cuenta");
+
+        var nombre = Text(body, "nombreCompleto")?.Trim();
+        if (string.IsNullOrEmpty(nombre) || nombre.Length > 150)
+            return Error(400, "El nombre completo es obligatorio y no puede exceder 150 caracteres");
+
+        var usuario = await usuarios.FindAsync(usuarioActualId);
+        if (usuario is null) return Error(401, "La cuenta ya no existe");
+        usuario.Nombre_Completo = nombre;
+        usuario.Fecha_Actualizacion = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+        await usuarios.SaveAsync(usuario);
+        return Ok(new { success = true, message = "Nombre actualizado correctamente", data = UsuarioDto.From(usuario) });
     }
 }

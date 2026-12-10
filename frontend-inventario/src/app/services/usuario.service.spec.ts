@@ -47,18 +47,28 @@ describe('UsuarioService: contrato Flask/.NET', () => {
     req.flush({ success: true, data: usuario });
   });
 
-  it('edita por username codificado y cambia contraseña por ID', () => {
-    service.actualizarPerfil('admin prueba', { Nombre_Completo: 'Nombre' }).subscribe();
-    const req = http.expectOne('/api/usuarios/admin%20prueba');
-    expect(req.request.method).toBe('PUT');
-    req.flush({ success: true, data: usuario });
-    service.actualizarContraseña(1, 'Cambio123').subscribe();
+  it('cambia la contraseña usando solo el ID de la sesión actual', () => {
+    service.validarSesion().subscribe();
+    http.expectOne('/api/usuarios/session').flush({ success: true, data: usuario });
+    service.cambiarMiContraseña('Cambio123').subscribe();
     const password = http.expectOne('/api/usuarios/1/cambiar-contraseña');
+    expect(password.request.method).toBe('PUT');
     expect(password.request.body).toEqual({ nuevaContraseña: 'Cambio123' });
     password.flush({ success: true });
   });
 
-  it('cierra sesión y elimina por ID', () => {
+  it('actualiza el nombre completo y sincroniza la sesión actual', () => {
+    service.validarSesion().subscribe();
+    http.expectOne('/api/usuarios/session').flush({ success: true, data: usuario });
+    service.cambiarMiNombreCompleto('Nombre actualizado').subscribe();
+    const request = http.expectOne('/api/usuarios/1/cambiar-nombre');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ nombreCompleto: 'Nombre actualizado' });
+    request.flush({ success: true, data: { ...usuario, Nombre_Completo: 'Nombre actualizado' } });
+    expect(service.obtenerUsuarioActual()?.Nombre_Completo).toBe('Nombre actualizado');
+  });
+
+  it('cierra sesión', () => {
     service.validarSesion().subscribe();
     http.expectOne('/api/usuarios/session').flush({ success: true, data: usuario });
     service.logout().subscribe();
@@ -66,9 +76,5 @@ describe('UsuarioService: contrato Flask/.NET', () => {
     expect(logout.request.method).toBe('POST');
     logout.flush({ success: true });
     expect(service.estaLogeado()).toBe(false);
-    service.eliminar(2).subscribe();
-    const deletion = http.expectOne('/api/usuarios/2');
-    expect(deletion.request.method).toBe('DELETE');
-    deletion.flush({ success: true });
   });
 });

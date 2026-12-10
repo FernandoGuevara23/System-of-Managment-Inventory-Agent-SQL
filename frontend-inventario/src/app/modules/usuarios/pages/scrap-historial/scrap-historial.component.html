@@ -35,7 +35,7 @@
         <div class="history-filters">
           <label class="search-field">
             <span>Buscar</span>
-            <input type="search" (input)="aplicarFiltro($event)" placeholder="Buscar orden...">
+            <input type="search" appSearchClear (input)="aplicarFiltro($event)" placeholder="Buscar orden...">
           </label>
           <label class="date-filter">
             <span>Año</span>
@@ -115,11 +115,7 @@
         }
       </div>
       <div class="modal-actions">
-        <button class="button button-primary" type="button"
-          (click)="descargarOrden(ordenAbierta)">
-          <ng-icon name="fluentDocumentPdf" size="1.15em" aria-hidden="true"></ng-icon>
-          <span>Descargar PDF</span>
-        </button>
+        <app-reporte-columnas tipo="scrap" [ids]="ordenAbierta.ids" [orden]="ordenAbierta.Orden_Id" />
       </div>
     </section>
   </div>

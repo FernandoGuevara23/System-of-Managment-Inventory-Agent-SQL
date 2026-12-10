@@ -6,12 +6,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TimeoutError } from 'rxjs';
 import { UsuarioService } from '../../../../services/usuario.service';
 import { LoginRequest } from '../../../../models/usuario.model';
+import { AvisoEvento } from '../../../../models/aviso-evento.model';
+import { AvisosEventosService } from '../../../../services/avisos-eventos.service';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
+import { NgIconComponent, provideIcons } from '@ng-icons/core';
+import { remixAlarmWarningLine } from '@ng-icons/remixicon';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AlertComponent],
+  viewProviders: [provideIcons({ remixAlarmWarningLine })],
+  imports: [CommonModule, ReactiveFormsModule, AlertComponent, NgIconComponent],
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.css']
 })
@@ -21,10 +26,12 @@ export class LoginComponent implements OnInit {
   error: string | null = null;
   cargandoRecuperacion = false;
   recuperarForm: any;
+  avisosActivos: AvisoEvento[] = [];
 
   constructor(
     private fb: FormBuilder,
     private usuarioService: UsuarioService,
+    private avisosEventosService: AvisosEventosService,
     private router: Router,
     private changeDetectorRef: ChangeDetectorRef
   ) {
@@ -37,8 +44,19 @@ export class LoginComponent implements OnInit {
       username: ['', [Validators.required, Validators.minLength(3)]]
     });
   }
-
+   
   ngOnInit(): void {
+    this.avisosEventosService.obtenerActivos().subscribe({
+      next: respuesta => {
+        if (respuesta.success && respuesta.data) this.avisosActivos = respuesta.data;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.avisosActivos = [];
+        this.changeDetectorRef.markForCheck();
+      },
+    });
+
     this.cargando = true;
     this.usuarioService.validarSesion().subscribe({
       next: (respuesta) => {
@@ -79,7 +97,7 @@ export class LoginComponent implements OnInit {
           void this.router.navigate(['/dashboard'], { replaceUrl: true });
         } else {
           this.error = respuesta.error || 'Error en la autenticación';
-          this.loginForm.reset();
+          this.loginForm.controls['password'].reset();
           console.error('Error de autenticación:', respuesta.error);
         }
         this.changeDetectorRef.markForCheck();
@@ -95,7 +113,7 @@ export class LoginComponent implements OnInit {
         } else {
           this.error = 'Error de conexión con el servidor';
         }
-        this.loginForm.reset();
+        this.loginForm.controls['password'].reset();
         console.error('Error:', err);
         this.changeDetectorRef.markForCheck();
       }

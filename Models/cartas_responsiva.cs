@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace TRG2._0_VNET.Models;
@@ -21,6 +21,7 @@ public partial class cartas_responsiva
 
     public string tipo_carta { get; set; } = null!;
 
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
     public string estado { get; set; } = null!;
 
     public DateTime? fecha_envio { get; set; }
@@ -29,6 +30,7 @@ public partial class cartas_responsiva
 
     public string? observaciones { get; set; }
 
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
     public string? datos_json { get; set; }
 
     public string? Carta_Activa_Key { get; set; }

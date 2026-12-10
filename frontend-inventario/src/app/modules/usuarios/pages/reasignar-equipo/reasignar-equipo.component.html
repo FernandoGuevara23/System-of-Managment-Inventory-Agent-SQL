@@ -6,7 +6,7 @@
   } @else {
     <header class="modal-header">
       <div>
-        <p class="eyebrow">Asignación de inventario</p>
+     
         <h1 id="reasignacion-title">Reasignar equipo</h1>
       </div>
       <button type="button" class="close-button" aria-label="Cerrar reasignación" (click)="cerrar()">×</button>
@@ -62,8 +62,7 @@
           <p>Busca y selecciona a quién se asignará el equipo.</p>
         </div>
       </div>
-      <label class="field-label" for="buscar-empleado">Buscar empleado</label>
-      <input id="buscar-empleado" type="search" [formControl]="busqueda" placeholder="Payroll, nombre, departamento o área...">
+      <input id="buscar-empleado" type="search" appSearchClear [formControl]="busqueda" placeholder="Payroll, nombre, departamento o área...">
 
       @if (empleadosFiltrados().length === 0) {
         <p class="empty-message">No se encontraron empleados activos con ese criterio.</p>

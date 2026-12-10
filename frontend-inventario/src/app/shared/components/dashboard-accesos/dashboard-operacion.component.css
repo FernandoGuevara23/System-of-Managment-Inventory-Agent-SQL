@@ -1,0 +1,41 @@
+:host { --surface: #fff; --soft: #f5f8f7; --ink: #172b40; --muted: #64748b; --line: #dbe6e1; --accent: #248365; }
+.dashboard-operation { box-sizing: border-box; width: min(1040px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 90px #10213e55; }
+.dashboard-operation[open] { display: flex; flex-direction: column; }
+.dashboard-operation::backdrop { background: #10213e99; backdrop-filter: blur(3px); }
+.operation-header { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 22px 28px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.operation-header > div { min-width: 0; }
+.operation-header small { font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--accent); }
+h2 { font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; margin: 6px 0; }
+.operation-header p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+/* Only the fields scroll: the header and actions always stay in view. */
+.operation-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 24px 28px 28px; scroll-padding-block: 20px; }
+.operation-footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 28px; border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -4px 18px #10213e05; }
+.operation-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
+.save-status { color: var(--muted); font-size: 12px; }
+button { cursor: pointer; font: inherit; font-size: 12px; font-weight: 650; min-height: 41px; padding: 9px 16px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; }
+.operation-actions button { min-width: 112px; }
+.btn-secondary:hover:not(:disabled) { background: var(--soft); border-color: #91b9a7; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #17694f; border-color: #17694f; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.close { flex: none; min-height: 36px; width: 36px; height: 36px; padding: 0; font-size: 24px; }
+.close:hover:not(:disabled) { background: var(--soft); }
+.error { color: #b42318; }
+:host-context(html[data-theme="dark"]) { --surface: #182538; --soft: #1d2d42; --ink: #e5edf7; --muted: #b0bfd3; --line: #354961; }
+:host-context(html[data-theme="dark"]) .error { color: #ffb7b0; }
+@media (max-width: 650px) {
+  .dashboard-operation { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-radius: 12px; }
+  .operation-header, .operation-content { padding: 18px; }
+  .operation-footer { padding: 14px 18px; flex-wrap: wrap; gap: 8px; }
+  .save-status:empty { display: none; }
+  .save-status { width: 100%; }
+  .operation-actions { width: 100%; }
+  .operation-actions button { flex: 1; min-width: 0; }
+  h2 { font-size: 19px; }
+}
+@media (max-height: 500px) {
+  .operation-header { padding-block: 12px; }
+  .operation-header p, .operation-header small { display: none; }
+  .operation-footer { padding-block: 10px; }
+}

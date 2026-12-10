@@ -2,10 +2,10 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Location } from '@angular/common';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EquiposService } from '../../../../services/equipos.service';
 import { ProyectosService } from '../../../../services/proyectos.service';
-import { Equipo } from '../../../../models/equipos.model';
+import { CAMPOS_TEXTO_EQUIPO, Equipo } from '../../../../models/equipos.model';
 import { MovimientoEquipo } from '../../../../models/equipos.model';
 import { Proyecto } from '../../../../models/proyecto.model';
 import { ScrapService } from '../../../../services/scrap.service';
@@ -37,7 +37,9 @@ import {lucideArrowLeft as remixArrowLeftLine} from '@ng-icons/lucide';
   styleUrl: './equipo-detalles.component.css'
 })
 export class EquipoDetallesComponent implements OnInit {
+  private readonly camposTextoMayusculas = new Set<string>(CAMPOS_TEXTO_EQUIPO);
   equipo: Equipo | null = null;
+  fotosEmpleadoNoDisponibles = new Set<number>();
   proyectos: Proyecto[] = [];
   editando = false;
   guardando = false;
@@ -56,6 +58,7 @@ export class EquipoDetallesComponent implements OnInit {
   cartaMostrada: CartaResponsiva | null = null;
   cargandoCarta = true;
   errorCargaCarta = '';
+  devolviendoPrestamo = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -151,7 +154,7 @@ export class EquipoDetallesComponent implements OnInit {
   }
 
   personasCompartidasCartaActiva(): string {
-    if (!this.cartaMostrada || this.cartaMostrada.tipo_carta !== 'COMPARTIDA') {
+    if (!this.cartaMostrada || this.cartaMostrada.estado === 'CERRADA' || this.cartaMostrada.tipo_carta !== 'COMPARTIDA') {
       return '';
     }
     return this.cartasService.coResponsablesDeCarta(this.cartaMostrada)
@@ -163,6 +166,17 @@ export class EquipoDetallesComponent implements OnInit {
     if (this.equipo?.Empleado?.Payroll) {
       void this.router.navigate(['/empleados', this.equipo.Empleado.Payroll]);
     }
+  }
+
+  obtenerUrlFotoEmpleado(fotoUrl?: string): string {
+    if (!fotoUrl) return '';
+    const rutaFoto = fotoUrl.indexOf('/api/empleados/fotos/');
+    return rutaFoto >= 0 ? fotoUrl.slice(rutaFoto) : fotoUrl;
+  }
+
+  marcarFotoEmpleadoNoDisponible(payroll: number): void {
+    this.fotosEmpleadoNoDisponibles.add(payroll);
+    this.changeDetectorRef.markForCheck();
   }
 
   abrirReasignacion(): void {
@@ -232,7 +246,7 @@ export class EquipoDetallesComponent implements OnInit {
     this.cartaMostrada = carta;
     this.errorCargaCarta = '';
     this.tipoMensaje = 'success';
-    this.mensaje = `Carta ${carta.id} generada correctamente.`;
+    this.mensaje = `Carta generada correctamente: ${carta.nombre_archivo ?? 'PDF'}.`;
     this.error = '';
     if (this.equipo) {
       this.cargarTrace(this.equipo.Service_Tag);
@@ -244,7 +258,7 @@ export class EquipoDetallesComponent implements OnInit {
     this.cartaMostrada = carta;
     this.errorCargaCarta = '';
     this.tipoMensaje = 'success';
-    this.mensaje = `Carta ${carta.id} enviada por correo correctamente.`;
+    this.mensaje = carta.seguimiento_individual ? 'Seguimiento de participantes actualizado.' : `Carta enviada por correo correctamente: ${carta.nombre_archivo ?? 'PDF'}.`;
     this.error = '';
     if (this.equipo) {
       this.cargarTrace(this.equipo.Service_Tag);
@@ -293,8 +307,58 @@ export class EquipoDetallesComponent implements OnInit {
   }
 
   esTelefono(): boolean {
-    const tipo = (this.formulario.get('Tipo_Equipo')?.value ?? this.equipo?.Tipo_Equipo ?? '').toString().toLowerCase();
-    return tipo.includes('teléfono') || tipo.includes('telefono') || tipo.includes('iphone');
+    return this.equipo?.Tipo_Equipo_Categoria === 'CELLPHONE';
+  }
+
+  esPrestado(): boolean {
+    return (this.equipo?.Estado ?? '').trim().toLowerCase() === 'prestado';
+  }
+
+  async devolverPrestamo(): Promise<void> {
+    const equipo = this.equipo;
+    if (!equipo || !this.esPrestado() || equipo.Payroll == null || this.devolviendoPrestamo) return;
+    const confirmed = await this.dialogs.confirm(
+      `¿Devolver ${equipo.Service_Tag} a stock? El equipo quedará Disponible y las cartas abiertas se cerrarán conservando el historial.`,
+      'Devolver préstamo a stock', 'warning');
+    if (!confirmed) return;
+    this.devolviendoPrestamo = true;
+    this.equiposService.regresarStock(equipo.Service_Tag, equipo.Payroll).subscribe({
+      next: respuesta => {
+        this.devolviendoPrestamo = false;
+        if (!respuesta.success) {
+          this.error = respuesta.error ?? 'No se pudo devolver el equipo a stock.';
+          return;
+        }
+        this.tipoMensaje = 'success';
+        this.mensaje = 'Préstamo devuelto. El equipo está Disponible.';
+        this.error = '';
+        this.recargarEquipo(equipo.Service_Tag);
+        this.changeDetectorRef.markForCheck();
+      },
+      error: respuesta => {
+        this.devolviendoPrestamo = false;
+        this.error = respuesta.error?.error ?? 'No se pudo devolver el equipo a stock.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  private recargarEquipo(serviceTag: string): void {
+    this.equiposService.getEquipoById(serviceTag).subscribe({
+      next: respuesta => {
+        if (respuesta.data) {
+          this.equipo = respuesta.data;
+          this.formulario.reset(this.equipo);
+          this.cargarCartaReciente(serviceTag);
+          this.cargarTrace(serviceTag);
+        }
+        this.changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.error = 'El movimiento se guardó, pero no se pudo actualizar el equipo.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
   }
 
   iniciarEdicion(): void {
@@ -371,7 +435,7 @@ export class EquipoDetallesComponent implements OnInit {
         this.equipo = respuesta.data;
         this.formulario.reset(this.equipo);
         this.editando = false;
-        this.tipoMensaje = 'warning';
+        this.tipoMensaje = 'success';
         this.mensaje = 'Equipo actualizado correctamente';
         this.error = '';
         this.changeDetectorRef.detectChanges();
@@ -383,15 +447,35 @@ export class EquipoDetallesComponent implements OnInit {
       }
     });
   }
+
+  normalizarCamposTexto(event: Event, formulario: FormGroup): void {
+    const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const campo = input.getAttribute('formControlName');
+    if (!campo || !this.camposTextoMayusculas.has(campo)) return;
+    const valor = input.value.toUpperCase();
+    if (input.value !== valor) {
+      const posicion = input.selectionStart;
+      input.value = valor;
+      formulario.get(campo)?.setValue(valor);
+      if (posicion !== null) input.setSelectionRange(posicion, posicion);
+    }
+  }
+
+  private mensajeConfirmacionDisposicion(destino: string): string {
+    const numeroTelefono = this.equipo?.Numero_Telefono?.trim();
+    if (!this.equipo || !numeroTelefono) return `¿Enviar este equipo a ${destino}?`;
+    return `El teléfono ${this.equipo.Service_Tag} tiene asignada la línea ${numeroTelefono}. Al enviarlo a ${destino}, saldrá del inventario y la línea dejará de estar disponible para administrarla desde Líneas; sus datos quedarán en el historial. Si la línea está activa, primero debes suspenderla. ¿Deseas continuar?`;
+  }
+
   async solicitarDonacion(): Promise<void> {
-    if (!this.equipo || !await this.dialogs.confirm('¿Enviar este equipo a Donación?', 'Enviar a Donación', 'orange')) {
+    if (!this.equipo || !await this.dialogs.confirm(this.mensajeConfirmacionDisposicion('Donación'), 'Enviar a Donación', 'orange')) {
       return;
     }
     this.confirmarDonacion();
   }
 
   async solicitarScrap(): Promise<void> {
-    if (!this.equipo || !await this.dialogs.confirm('¿Enviar este equipo a Scrap?', 'Enviar a Scrap', 'orange')) {
+    if (!this.equipo || !await this.dialogs.confirm(this.mensajeConfirmacionDisposicion('Scrap'), 'Enviar a Scrap', 'orange')) {
       return;
     }
     this.confirmarScrap();
@@ -467,7 +551,7 @@ export class EquipoDetallesComponent implements OnInit {
   }
 
   async solicitarProduccion(): Promise<void> {
-    if (!this.equipo || !await this.dialogs.confirm('¿Enviar este equipo a Producción?', 'Enviar a Producción', 'orange')) return;
+    if (!this.equipo || !await this.dialogs.confirm(this.mensajeConfirmacionDisposicion('Producción'), 'Enviar a Producción', 'orange')) return;
     this.confirmarProduccion();
   }
 
@@ -485,7 +569,7 @@ export class EquipoDetallesComponent implements OnInit {
   }
 
   async solicitarVenta(): Promise<void> {
-    if (!this.equipo || !await this.dialogs.confirm('¿Enviar este equipo a Ventas?', 'Enviar a Ventas', 'orange')) return;
+    if (!this.equipo || !await this.dialogs.confirm(this.mensajeConfirmacionDisposicion('Ventas'), 'Enviar a Ventas', 'orange')) return;
     this.confirmarVenta();
   }
 

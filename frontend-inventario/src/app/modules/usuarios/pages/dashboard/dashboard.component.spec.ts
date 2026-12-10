@@ -98,4 +98,29 @@ describe('DashboardComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent)
       .toContain('(500)');
   });
+
+  it('labels generic update movements according to the updated record', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    const component = fixture.componentInstance;
+
+    expect(component.movimientoEtiqueta({
+      ...resumen.movimientos[0],
+      Service_Tag: 'Empleado-1',
+      Accion: 'ACTUALIZACION',
+      Detalle: 'Empleado modificado: Payroll 1; Departament, Manager'
+    })).toBe('Empleado actualizado');
+
+    expect(component.movimientoEtiqueta({
+      ...resumen.movimientos[0],
+      Accion: 'ACTUALIZACION',
+      Detalle: 'Equipo modificado: Service Tag ST-001; Marca'
+    })).toBe('Equipo actualizado');
+
+    expect(component.movimientoEtiqueta({
+      ...resumen.movimientos[0],
+      Accion: 'ACTUALIZACION',
+      Detalle: 'Línea modificada para equipo ST-001'
+    })).toBe('Línea actualizada');
+  });
+
 });

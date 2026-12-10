@@ -1,7 +1,9 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { CartaResumenPersonasComponent } from '../../../../shared/components/carta-resumen-personas/carta-resumen-personas.component';
+import { ChangeDetectorRef, Component, DestroyRef, inject, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { aspectsEdit } from '@ng-icons/ux-aspects';
 import { remixImageUploadLine } from '@ng-icons/remixicon';
@@ -15,10 +17,11 @@ import {
   Validators
 } from '@angular/forms';
 import { phosphorArrowsLeftRightBold } from '@ng-icons/phosphor-icons/bold';
-import { EmpleadosService } from '../../../../services/empleados.service';
+import { EmpleadosService, EmpleadosPreview } from '../../../../services/empleados.service';
 import { DepartamentosService } from '../../../../services/departamentos.service';
 import { Departamento } from '../../../../models/departamento.model';
 import { Empleado, EquipoAsignado } from '../../../../models/empleados.model';
+import { optimizeEmployeePhoto } from '../../../../shared/utils/employee-photo';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
 import type { AlertType } from '../../../../shared/components/alert/alert.component';
 import { ReasignarEquipoComponent } from '../reasignar-equipo/reasignar-equipo.component';
@@ -27,17 +30,32 @@ import { CartaEstado, CartaResponsiva, EquipoCompartidoCarta, PersonaCarta } fro
 import { CartaGeneracionComponent } from '../cartas/carta-generacion.component';
 import { matPersonAddAlt1Round } from '@ng-icons/material-icons/round';
 import { phosphorMicrosoftExcelLogoLight } from '@ng-icons/phosphor-icons/light';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 @Component({
   selector: 'app-empleados',
+  host: { '[class.dashboard-action]': '!!accionDashboard' },
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, AlertComponent, ReasignarEquipoComponent, NgIconComponent, CartaGeneracionComponent],
+  imports: [CartaResumenPersonasComponent, CommonModule, ReactiveFormsModule, FormsModule, AlertComponent, ReasignarEquipoComponent, NgIconComponent, CartaGeneracionComponent, SearchClearDirective],
   viewProviders: [provideIcons({ remixImageUploadLine, aspectsEdit, phosphorArrowsLeftRightBold, fluentPeopleEditFilled, fluentPersonEdit, matPersonAddAlt1Round, phosphorMicrosoftExcelLogoLight })],
   templateUrl: './empleados.component.html',
-  styleUrl: './empleados.component.css'
+  styleUrls: ['./empleados.component.css', '../../../../shared/styles/dashboard-action.css']
 })
 export class EmpleadosComponent implements OnInit {
+  @Input() accionDashboard = '';
+  @Input() registroDashboard = '';
+  @Output() guardadoDashboard = new EventEmitter<string>();
+  @Output() cancelarDashboard = new EventEmitter<void>();
+  cargandoDashboard = false;
+  guardandoEmpleado = false;
+  get ocupadoDashboard(): boolean { return this.guardandoEmpleado || this.guardandoEdicionEmpleado; }
+  private readonly destroyRef = inject(DestroyRef);
+  private destinoAcceso = inject(ActivatedRoute).snapshot.queryParamMap.get('target');
+  accionAcceso = inject(ActivatedRoute).snapshot.queryParamMap.get('accion') ?? '';
+
   departamentos: Departamento[] = [];
   empleados: Empleado[] = [];
+  paginaActual = 1;
+  readonly empleadosPorPagina = 100;
   busquedaControl = new FormControl('');
   mensaje = '';
   tipoMensaje: AlertType = 'success';
@@ -45,6 +63,19 @@ export class EmpleadosComponent implements OnInit {
   mostrarFormulario = false;
   busquedaEmpleadosControl = new FormControl('')
   cargandoExcel = false;
+  vistaPreviaExcel: EmpleadosPreview | null = null;
+  archivoExcel: File | null = null;
+  private dialogoExcel?: HTMLDialogElement;
+  @ViewChild('excelDialog') set excelDialog(ref: ElementRef<HTMLDialogElement> | undefined) {
+    this.dialogoExcel = ref?.nativeElement;
+    if (this.dialogoExcel && !this.dialogoExcel.open) this.dialogoExcel.showModal();
+  }
+
+  cerrarDialogoExcel(event: Event): void {
+    event.preventDefault();
+    this.cancelarExcel();
+  }
+
   vistaEmpleados: 'todos' | 'activos' | 'inactivos' = 'todos';
   empleadoSeleccionado: Empleado | null = null;
   editandoEmpleado = false;
@@ -74,23 +105,38 @@ export class EmpleadosComponent implements OnInit {
     this.empleadoForm = this.formBuilder.group({
       payroll: ['', Validators.required],
       full_name: ['', Validators.required],
+      user_name: [''],
       foto: [null],
       departament: ['', Validators.required],
       area: [''],
       position: [''],
-      ounit: [''],
-      manager: [''],    
+      manager: ['', Validators.maxLength(50)],
       Estado: [true],
       cc: ['',Validators.required],
-      correo: ['', Validators.email]
+      correo: ['', Validators.email],
+      ounit: [''],
     });
     this.edicionEmpleadoForm = this.formBuilder.group({
+      Full_Name: ['', [Validators.required, Validators.maxLength(150)]],
+      User_Name: ['', Validators.maxLength(150)],
+      Departament: [''],
+      Manager: ['', Validators.maxLength(50)],
+      Area: ['', Validators.maxLength(50)],
+      Position: ['', Validators.maxLength(100)],
+      OUnit: ['', Validators.maxLength(100)],
+      CC: ['', [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)]],
       Estado: [true],
-      Correo: ['', Validators.email]
+      Correo: ['', [Validators.email, Validators.maxLength(100)]]
+    });
+    this.destroyRef.onDestroy(() => {
+      this.limpiarVistaPreviaFoto();
+      this.limpiarVistaPreviaFotoEdicion();
     });
   }
 
   alternarFormulario(): void {
+    if (this.ocupadoDashboard) return;
+    if (this.accionDashboard) { this.cancelarDashboard.emit(); return; }
     this.mostrarFormulario = !this.mostrarFormulario;
     if (!this.mostrarFormulario) {
       this.empleadoForm.reset({ Estado: true });
@@ -100,30 +146,53 @@ export class EmpleadosComponent implements OnInit {
   }
 
 ngOnInit(): void {
+  if (this.accionDashboard) {
+    this.cargarDepartamentos();
+    if (this.accionDashboard === 'crear') this.mostrarFormulario = true;
+    else {
+      this.cargandoDashboard = true;
+      this.empleadosService.obtenerPorId(Number(this.registroDashboard)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: r => {
+          this.cargandoDashboard = false;
+          if (r.success && r.data) { this.empleadoSeleccionado = r.data; this.iniciarEdicionEmpleado(); }
+          else this.error = 'El empleado ya no está disponible.';
+          this.changeDetectorRef.markForCheck();
+        },
+        error: e => { this.cargandoDashboard = false; this.error = e.error?.error ?? 'No se pudo cargar el empleado.'; this.changeDetectorRef.markForCheck(); }
+      });
+    }
+    return;
+  }
+  if (this.accionAcceso === 'crear') this.mostrarFormulario = true;
   this.cargarDepartamentos();
   this.cargarEmpleados();
   this.cargarEstadosCartas();
-
-  this.empleadoForm.get('departament')?.valueChanges.subscribe(
-    (nombreDepartamento) => {
-      const departamentoSeleccionado = this.departamentos.find(
-        (departamento) =>
-          departamento.Nombre_Departamento === nombreDepartamento
-      );
-
-      this.empleadoForm.patchValue({
-        manager: departamentoSeleccionado?.Manager_Asignado ?? ''
-      });
-    }
-
-  );
+  this.departamentosService.cambios$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+    this.cargarDepartamentos();
+    this.cargarEmpleados();
+  });
 }
 
   get busqueda(): string {
     return this.busquedaControl.value ?? '';
   }
+
+  normalizarNombre(event: Event, formulario: FormGroup, campo: string): void {
+    const input = event.target as HTMLInputElement;
+    const nombre = input.value.toUpperCase();
+    if (input.value !== nombre) input.value = nombre;
+    formulario.get(campo)?.setValue(nombre);
+    formulario.get(campo)?.markAsDirty();
+  }
+
+  actualizarEstadoDesdeEncabezado(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.edicionEmpleadoForm.controls['Estado'].setValue(select.value === 'true');
+    this.edicionEmpleadoForm.controls['Estado'].markAsDirty();
+  }
+
     cargarDepartamentos(): void {
-    this.departamentosService.obtenerTodos().subscribe({
+    this.departamentosService.obtenerTodos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (respuesta) => {
         this.departamentos = respuesta.data ?? [];
         this.changeDetectorRef.markForCheck();
@@ -134,6 +203,15 @@ ngOnInit(): void {
         }
     });
     }
+
+  cambiarDepartamento(event: Event, edicion = false): void {
+    const nombre = (event.target as HTMLSelectElement).value;
+    const departamento = this.departamentos.find(d => d.Nombre_Departamento === nombre);
+    const manager = (edicion ? this.edicionEmpleadoForm : this.empleadoForm).get(edicion ? 'Manager' : 'manager');
+    manager?.setValue(departamento?.Manager_Asignado ?? '');
+    manager?.markAsDirty();
+    this.changeDetectorRef.markForCheck();
+  }
 
   private sincronizarEmpleadoSeleccionado(): void {
     if (!this.empleadoSeleccionado) {
@@ -146,6 +224,12 @@ ngOnInit(): void {
 
     if (actualizado) {
       this.empleadoSeleccionado = actualizado;
+      if (this.editandoEmpleado) {
+        for (const campo of ['Departament', 'Manager'] as const) {
+          const control = this.edicionEmpleadoForm.get(campo);
+          if (control?.pristine) control.setValue(actualizado[campo] ?? '');
+        }
+      }
     }
     this.changeDetectorRef.markForCheck();
   }
@@ -158,9 +242,16 @@ ngOnInit(): void {
   }
 
   cargarEmpleados(): void {
-    this.empleadosService.obtenerTodos().subscribe({
+    this.empleadosService.obtenerTodos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (respuesta) => {
         this.empleados = respuesta.data ?? [];
+        this.paginaActual = 1;
+        if (this.destinoAcceso) {
+          const destino = this.empleados.find(x => String(x.Payroll) === this.destinoAcceso);
+          this.destinoAcceso = null;
+          if (destino) this.seleccionarEmpleado(destino);
+          else this.error = 'El registro del acceso directo ya no está disponible.';
+        }
         this.sincronizarEmpleadoSeleccionado();
         this.changeDetectorRef.markForCheck();
       },
@@ -239,6 +330,29 @@ ngOnInit(): void {
 
   cambiarVista(vista: 'todos' | 'activos' | 'inactivos'): void {
     this.vistaEmpleados = vista;
+    this.paginaActual = 1;
+  }
+
+  reiniciarPaginacion(): void {
+    this.paginaActual = 1;
+  }
+
+  cambiarPagina(pagina: number): void {
+    if (pagina < 1 || pagina > this.totalPaginasEmpleados) return;
+    this.paginaActual = pagina;
+  }
+
+  get totalEmpleadosFiltrados(): number {
+    return this.empleadosFiltrados().length;
+  }
+
+  get totalPaginasEmpleados(): number {
+    return Math.ceil(this.totalEmpleadosFiltrados / this.empleadosPorPagina);
+  }
+
+  empleadosDePagina(): Empleado[] {
+    const inicio = (this.paginaActual - 1) * this.empleadosPorPagina;
+    return this.empleadosFiltrados().slice(inicio, inicio + this.empleadosPorPagina);
   }
 
   cantidadActivos(): number {
@@ -262,9 +376,8 @@ ngOnInit(): void {
         empleado.Area,
         empleado.Departament,
         empleado.CC,
-        empleado.Correo
-      
-
+        empleado.Correo,
+        empleado.User_Name
       ].some((valor) => String(valor ?? '').toLowerCase().includes(termino))
     );
   }
@@ -272,21 +385,27 @@ ngOnInit(): void {
   seleccionarEmpleado(empleado: Empleado): void {
     this.empleadoSeleccionado = empleado;
     this.editandoEmpleado = false;
+    if (this.accionAcceso === 'editar') { this.accionAcceso = ''; this.iniciarEdicionEmpleado(); }
   }
 
   cerrarPerfil(): void {
+    if (this.ocupadoDashboard) return;
+    if (this.accionDashboard) { this.cancelarDashboard.emit(); return; }
     this.empleadoSeleccionado = null;
     this.editandoEmpleado = false;
   }
 
   editarEmpleado(empleado: Empleado): void {
+    if (this.accionDashboard) return;
     void this.router.navigate(['/empleados', empleado.Payroll]);
   }
 
   iniciarEdicionEmpleado(): void {
     const empleado = this.empleadoSeleccionado;
     if (!empleado) return;
+    this.limpiarVistaPreviaFotoEdicion();
     this.edicionEmpleadoForm.reset({
+      ...empleado,
       Estado: empleado.Estado,
       Correo: empleado.Correo ?? ''
     });
@@ -297,12 +416,20 @@ ngOnInit(): void {
   }
 
   cancelarEdicionEmpleado(): void {
+    if (this.ocupadoDashboard) return;
+    if (this.accionDashboard) {
+      this.limpiarVistaPreviaFotoEdicion();
+      this.cancelarDashboard.emit();
+      return;
+    }
     if (this.empleadoSeleccionado) {
       this.edicionEmpleadoForm.reset({
+      ...this.empleadoSeleccionado,
         Estado: this.empleadoSeleccionado.Estado,
         Correo: this.empleadoSeleccionado.Correo ?? ''
       });
     }
+    this.limpiarVistaPreviaFotoEdicion();
     this.editandoEmpleado = false;
     this.error = '';
     this.changeDetectorRef.markForCheck();
@@ -313,34 +440,61 @@ ngOnInit(): void {
     if (!empleado || this.guardandoEdicionEmpleado) return;
     if (this.edicionEmpleadoForm.invalid) {
       this.edicionEmpleadoForm.markAllAsTouched();
-      this.error = 'El correo electrónico no es válido';
+      this.error = 'Revisa que el nombre y el CC sean válidos y que el correo tenga un formato correcto.';
       this.changeDetectorRef.markForCheck();
       return;
     }
 
-    const valores = this.edicionEmpleadoForm.getRawValue() as Pick<Empleado, 'Estado' | 'Correo'>;
+    const valores = this.edicionEmpleadoForm.getRawValue() as Pick<Empleado, 'Full_Name' | 'User_Name' | 'Departament' | 'Manager' | 'Area' | 'Position' | 'OUnit' | 'CC' | 'Estado' | 'Correo'>;
     const correo = (valores.Correo ?? '').trim();
     const datos: Partial<Empleado> = {
+      Full_Name: valores.Full_Name.trim().toUpperCase(),
+      User_Name: (valores.User_Name ?? '').trim(),
+      ...(this.edicionEmpleadoForm.get('Departament')?.dirty ? { Departament: (valores.Departament ?? '').trim() } : {}),
+      ...(this.edicionEmpleadoForm.get('Manager')?.dirty ? { Manager: (valores.Manager ?? '').trim() } : {}),
+      Area: (valores.Area ?? '').trim(),
+      Position: (valores.Position ?? '').trim(),
+      OUnit: (valores.OUnit ?? '').trim(),
+      CC: Number(valores.CC),
       Estado: valores.Estado,
       Correo: correo
     };
+    let solicitud: Partial<Empleado> | FormData = datos;
+    if (this.fotoEdicionArchivo) {
+      const formData = new FormData();
+      Object.entries(datos).forEach(([campo, valor]) => {
+        if (valor !== null && valor !== undefined) formData.append(campo, String(valor));
+      });
+      formData.append('foto', this.fotoEdicionArchivo);
+      solicitud = formData;
+    }
+    this.changeDetectorRef.markForCheck();
     this.guardandoEdicionEmpleado = true;
     this.error = '';
-    this.empleadosService.actualizar(empleado.Payroll, datos).subscribe({
+    this.empleadosService.actualizar(empleado.Payroll, solicitud).subscribe({
       next: (respuesta) => {
+        if (this.accionDashboard) {
+          this.guardandoEdicionEmpleado = false;
+          if (!respuesta.success) { this.error = respuesta.error ?? 'No se pudo guardar el empleado.'; this.changeDetectorRef.markForCheck(); return; }
+          this.limpiarVistaPreviaFotoEdicion();
+          this.guardadoDashboard.emit('Empleado actualizado correctamente');
+          return;
+        }
         const empleadoActualizado: Empleado = {
           ...empleado,
-          Estado: valores.Estado,
+          ...datos,
           Correo: correo || undefined,
           ...respuesta.data
         };
         this.empleadoSeleccionado = empleadoActualizado;
+        this.fotosNoDisponibles.delete(empleadoActualizado.Payroll);
         this.empleados = this.empleados.map((existente) =>
           existente.Payroll === empleadoActualizado.Payroll ? empleadoActualizado : existente
         );
+        this.limpiarVistaPreviaFotoEdicion();
         this.editandoEmpleado = false;
         this.guardandoEdicionEmpleado = false;
-        this.tipoMensaje = empleadoActualizado.Estado ? 'success' : 'error';
+        this.tipoMensaje = 'success';
         this.mensaje = empleadoActualizado.Estado
           ? 'Empleado actualizado correctamente'
           : 'Empleado actualizado y marcado como inactivo.';
@@ -413,8 +567,7 @@ ngOnInit(): void {
   }
 
   private esEquipoTelefono(equipo: EquipoAsignado): boolean {
-    const tipo = (equipo.Tipo_Equipo ?? '').toLocaleLowerCase();
-    return tipo.includes('teléfono') || tipo.includes('telefono') || tipo.includes('iphone');
+    return equipo.Tipo_Equipo_Categoria === 'CELLPHONE';
   }
 
   lineasDelEmpleado(empleado: Empleado): NonNullable<Empleado['Equipos']> {
@@ -449,7 +602,7 @@ ngOnInit(): void {
     this.actualizarCartaEnListado(carta);
     this.estadoCartaPorEquipo.set(this.normalizarServiceTag(carta.service_tag), carta.estado);
     this.tipoMensaje = 'success';
-    this.mensaje = `Carta ${carta.id} generada sin enviar. Puedes revisar el PDF y enviarla desde esta ventana.`;
+    this.mensaje = `Carta generada: ${carta.nombre_archivo ?? 'PDF'}. Puedes revisar el PDF y enviarla desde esta ventana.`;
     this.changeDetectorRef.markForCheck();
   }
 
@@ -457,12 +610,56 @@ ngOnInit(): void {
     this.actualizarCartaEnListado(carta);
     this.estadoCartaPorEquipo.set(this.normalizarServiceTag(carta.service_tag), carta.estado);
     this.tipoMensaje = 'success';
-    this.mensaje = `Carta ${carta.id} enviada por correo correctamente.`;
+    this.mensaje = carta.seguimiento_individual ? 'Seguimiento de participantes actualizado.' : `Carta enviada por correo correctamente: ${carta.nombre_archivo ?? 'PDF'}.`;
     this.changeDetectorRef.markForCheck();
   }
 
   fotoSeleccionada: string | null = null;
   private fotoArchivoSeleccionado: File | null = null;
+  fotoEdicionPreview: string | null = null;
+  fotoEdicionArchivo: File | null = null;
+
+  private limpiarVistaPreviaFotoEdicion(): void {
+    if (this.fotoEdicionPreview?.startsWith('blob:')) {
+      URL.revokeObjectURL(this.fotoEdicionPreview);
+    }
+    this.fotoEdicionPreview = null;
+    this.fotoEdicionArchivo = null;
+  }
+
+  abrirSelectorFoto(input: HTMLInputElement): void {
+    if (this.guardandoEdicionEmpleado) return;
+    if (typeof input.showPicker !== 'function') {
+      input.click();
+      return;
+    }
+    try {
+      input.showPicker();
+    } catch {
+      input.click();
+    }
+  }
+
+  async seleccionarFotoEdicion(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    try {
+      const optimized = await optimizeEmployeePhoto(file);
+      if (this.fotoEdicionPreview?.startsWith('blob:')) URL.revokeObjectURL(this.fotoEdicionPreview);
+      this.fotoEdicionArchivo = optimized;
+      this.fotoEdicionPreview = URL.createObjectURL(optimized);
+      this.error = '';
+    } catch (error) {
+      this.fotoEdicionArchivo = null;
+      if (this.fotoEdicionPreview?.startsWith('blob:')) URL.revokeObjectURL(this.fotoEdicionPreview);
+      this.fotoEdicionPreview = null;
+      this.error = error instanceof Error ? error.message : 'No se pudo procesar la foto.';
+      input.value = '';
+    }
+    this.changeDetectorRef.markForCheck();
+  }
 
   private limpiarVistaPreviaFoto(): void {
     if (this.fotoSeleccionada?.startsWith('blob:')) {
@@ -472,7 +669,8 @@ ngOnInit(): void {
     this.fotoArchivoSeleccionado = null;
   }
 
-  seleccionarFoto(event: Event): void {
+  async seleccionarFoto(event: Event): Promise<void> {
+    this.empleadoForm.markAsDirty();
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) {
@@ -480,12 +678,19 @@ ngOnInit(): void {
       return;
     }
 
-    if (this.fotoSeleccionada?.startsWith('blob:')) {
-      URL.revokeObjectURL(this.fotoSeleccionada);
+    try {
+      const optimized = await optimizeEmployeePhoto(file);
+      if (this.fotoSeleccionada?.startsWith('blob:')) URL.revokeObjectURL(this.fotoSeleccionada);
+      this.fotoArchivoSeleccionado = optimized;
+      this.fotoSeleccionada = URL.createObjectURL(optimized);
+      this.error = '';
+    } catch (error) {
+      this.fotoArchivoSeleccionado = null;
+      this.limpiarVistaPreviaFoto();
+      this.error = error instanceof Error ? error.message : 'No se pudo procesar la foto.';
+      input.value = '';
     }
-
-    this.fotoArchivoSeleccionado = file;
-    this.fotoSeleccionada = URL.createObjectURL(file);
+    this.changeDetectorRef.markForCheck();
   }
   obtenerUrlFoto(fotoUrl?: string): string {
     if (!fotoUrl) {
@@ -501,6 +706,7 @@ ngOnInit(): void {
   }
 
   guardarEmpleado(): void {
+    if (this.guardandoEmpleado) return;
     if (this.empleadoForm.invalid) {
       this.empleadoForm.markAllAsTouched();
       this.error = this.empleadoForm.get('correo')?.hasError('email')
@@ -513,6 +719,7 @@ ngOnInit(): void {
 
     const datos = new FormData();
     const valores = this.empleadoForm.getRawValue();
+    valores.full_name = String(valores.full_name ?? '').trim().toUpperCase();
 
     Object.entries(valores).forEach(([campo, valor]) => {
       if (campo !== 'foto' && valor !== null && valor !== undefined) {
@@ -524,8 +731,16 @@ ngOnInit(): void {
       datos.append('foto', this.fotoArchivoSeleccionado);
     }
 
+    this.guardandoEmpleado = true;
     this.empleadosService.crear(datos).subscribe({
       next: (respuesta) => {
+        this.guardandoEmpleado = false;
+        if (this.accionDashboard) {
+          if (!respuesta.success) { this.error = respuesta.error ?? 'No se pudo crear el empleado.'; this.changeDetectorRef.markForCheck(); return; }
+          this.limpiarVistaPreviaFoto();
+          this.guardadoDashboard.emit('Empleado creado correctamente');
+          return;
+        }
         this.tipoMensaje = 'success';
         this.mensaje = 'Empleado creado correctamente';
         this.error = '';
@@ -550,6 +765,7 @@ ngOnInit(): void {
         this.changeDetectorRef.markForCheck();
       },
       error: (respuesta) => {
+        this.guardandoEmpleado = false;
         this.error = respuesta.error?.error ?? 'No se pudo crear el empleado';
         this.mensaje = '';
         this.changeDetectorRef.markForCheck();
@@ -561,26 +777,94 @@ ngOnInit(): void {
   archivoSeleccionado(event: Event): void {
     const input = event.target as HTMLInputElement;
     const archivo = input.files?.[0];
-
-    if (!archivo) return;
-
+    if (!archivo || this.cargandoExcel) return;
+    this.archivoExcel = archivo;
+    this.vistaPreviaExcel = null;
     this.cargandoExcel = true;
     this.mensaje = '';
     this.error = '';
     this.changeDetectorRef.markForCheck();
+    this.empleadosService.previsualizarExcel(archivo).subscribe({
+      next: (respuesta) => {
+        this.vistaPreviaExcel = respuesta;
+        this.cargandoExcel = false;
+        input.value = '';
+        this.changeDetectorRef.markForCheck();
+      },
+      error: (err) => {
+        this.error = err.error?.error ?? 'No se pudo revisar el archivo Excel';
+        this.cargandoExcel = false;
+        this.archivoExcel = null;
+        input.value = '';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
 
-    this.empleadosService.CargarExcel(archivo).subscribe({
-      next: (respuesta: any) => {
+  cancelarExcel(): void {
+    if (this.cargandoExcel) return;
+    this.dialogoExcel?.close();
+    this.archivoExcel = null;
+    this.vistaPreviaExcel = null;
+  }
+
+  get filasExcelVisibles() {
+    return this.vistaPreviaExcel?.filas.filter(f => f.accion === 'Nuevo' || f.accion === 'Actualizar' || f.error) ?? [];
+  }
+
+  get cambiosExcel(): number {
+    return (this.vistaPreviaExcel?.nuevos ?? 0) + (this.vistaPreviaExcel?.actualizados ?? 0) + this.cambiosDepartamentosExcel;
+  }
+
+  get cambiosDepartamentosExcel(): number {
+    return (this.vistaPreviaExcel?.departamentos ?? []).filter(d => d.accion === 'Nuevo' || d.accion === 'Actualizar').length;
+  }
+
+  get referenciasPorElegirExcel(): number {
+    return (this.vistaPreviaExcel?.departamentos ?? []).filter(d => d.referenciaEditable && !d.referenciaPropuesta).length;
+  }
+
+  elegirReferenciaExcel(departamento: NonNullable<EmpleadosPreview['departamentos']>[number], referencia: string): void {
+    departamento.referenciaPropuesta = departamento.managers.includes(referencia) ? referencia : null;
+    departamento.requiereSeleccion = !departamento.referenciaPropuesta;
+    this.changeDetectorRef.markForCheck();
+  }
+
+  get bloqueoExcel(): string {
+    if (!this.vistaPreviaExcel) return 'Espera a que termine la revisión del archivo.';
+    if (this.vistaPreviaExcel.errores > 0) return 'Corrige las filas con errores y vuelve a seleccionar el archivo para importar.';
+    if (this.referenciasPorElegirExcel > 0) return `Elige la referencia de ${this.referenciasPorElegirExcel} departamento(s) con varios managers.`;
+    if (this.cambiosExcel === 0) return 'Todo está actualizado. No hay cambios de empleados ni departamentos que guardar.';
+    return '';
+  }
+
+  confirmarExcel(): void {
+    if (this.cargandoExcel) return;
+    if (!this.archivoExcel || this.bloqueoExcel) {
+      this.error = this.bloqueoExcel || 'Selecciona nuevamente el archivo.';
+      this.changeDetectorRef.markForCheck();
+      return;
+    }
+    this.cargandoExcel = true;
+    this.error = '';
+    const referencias = Object.fromEntries((this.vistaPreviaExcel?.departamentos ?? [])
+      .filter(d => d.referenciaEditable && !!d.referenciaPropuesta)
+      .map(d => [d.departamento, d.referenciaPropuesta!]));
+    this.empleadosService.CargarExcel(this.archivoExcel, referencias).subscribe({
+      next: (respuesta) => {
         this.tipoMensaje = 'success';
         this.mensaje = respuesta.mensaje ?? 'Empleados procesados correctamente';
         this.cargandoExcel = false;
-        input.value = '';
+        this.cancelarExcel();
         this.cargarEmpleados();
+        this.cargarDepartamentos();
+        this.changeDetectorRef.markForCheck();
       },
-      error: (err: any) => {
-        this.error = err.error?.error ?? 'No se pudo procesar el archivo Excel';
+      error: (err) => {
+        this.error = err.status === 401
+          ? 'Tu sesión terminó. Inicia sesión nuevamente para importar.'
+          : err.error?.error ?? 'No se pudo guardar el archivo Excel. Puedes volver a intentarlo.';
         this.cargandoExcel = false;
-        input.value = '';
         this.changeDetectorRef.markForCheck();
       }
     });
@@ -627,6 +911,10 @@ ngOnInit(): void {
 
   equiposCompartidosDeEmpleado(empleado: Empleado): EquipoCompartidoCarta[] {
     return this.cartasService.equiposCompartidosDeEmpleado(this.cartasResponsivas, empleado.Payroll);
+  }
+
+  resumenCarta(serviceTag: string): CartaResponsiva | null {
+    return this.cartasService.cartaRecienteDeEquipo(this.cartasResponsivas, serviceTag);
   }
 
   personasCompartidasDeEquipo(serviceTag: string): PersonaCarta[] {

@@ -1,0 +1,178 @@
+/* Reuse the module's forms inside the dashboard window, without another overlay. */
+:host-context(.dashboard-operation) { position: static; inset: auto; display: block; z-index: auto; overflow: visible; background: transparent; padding: 0; backdrop-filter: none; }
+:host(.dashboard-action) main { margin: 0; padding: 0; min-height: 0; max-width: none; }
+:host(.dashboard-action) .modal-backdrop { position: static; inset: auto; display: block; padding: 0; background: transparent; backdrop-filter: none; }
+:host(.dashboard-action) .create-modal,
+:host(.dashboard-action) .modal { width: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
+:host(.dashboard-action) .modal-header { display: none; }
+:host(.dashboard-action) .profile-panel,
+:host(.dashboard-action) .equipment-panel,
+:host(.dashboard-action) .line-panel { position: static; inset: auto; width: 100% !important; min-width: 0; max-width: none; height: auto; max-height: none; z-index: auto; transform: none; border: 0; border-radius: 12px; box-shadow: none; overflow: visible; }
+:host(.dashboard-action) .profile-header,
+:host(.dashboard-action) .panel-header { position: static; border-radius: 12px; }
+:host(.dashboard-action) .panel-close,
+:host(.dashboard-action) .panel-expand { display: none; }
+:host(.dashboard-action) .profile-body,
+:host(.dashboard-action) .panel-body { padding: 22px 0 0; overflow: visible; }
+:host(.dashboard-action) .dashboard-stock { display: grid; gap: 16px; }
+:host(.dashboard-action) .dashboard-stock h3,
+:host(.dashboard-action) .dashboard-stock p { margin: 0; overflow-wrap: anywhere; }
+:host-context(.dashboard-operation) .reasignacion-modal { position: static; inset: auto; width: 100%; max-width: none; height: auto; max-height: none; transform: none; margin: 0; padding: 0; border: 0; box-shadow: none; overflow: visible; }
+:host-context(.dashboard-operation) .reasignacion-modal .modal-header { display: none; }
+
+/* Presentation overrides only for forms embedded in a shortcut window. */
+:host-context(.dashboard-operation) {
+  --action-surface: #fff;
+  --action-soft: #f5f8f7;
+  --action-ink: #172b40;
+  --action-muted: #64748b;
+  --action-line: #dbe6e1;
+}
+:host-context(html[data-theme="dark"]) {
+  --action-surface: #182538;
+  --action-soft: #1d2d42;
+  --action-ink: #e5edf7;
+  --action-muted: #b0bfd3;
+  --action-line: #354961;
+}
+:host(.dashboard-action) .create-modal,
+:host(.dashboard-action) .modal,
+:host(.dashboard-action) .profile-panel,
+:host(.dashboard-action) .equipment-panel,
+:host(.dashboard-action) .line-panel { box-sizing: border-box; background: var(--action-surface); }
+:host(.dashboard-action) .profile-body,
+:host(.dashboard-action) .panel-body { min-height: 0; max-height: none; }
+:host(.dashboard-action) .profile-heading { align-items: center; gap: 18px; }
+:host(.dashboard-action) .profile-heading .card-name { flex: 1; min-width: 0; }
+:host(.dashboard-action) .profile-name-input { box-sizing: border-box; width: 100%; font-size: 18px; }
+:host(.dashboard-action) .profile-header,
+:host(.dashboard-action) .panel-header { padding: 18px 20px; }
+:host(.dashboard-action) .form-grid,
+:host(.dashboard-action) .info-grid,
+:host(.dashboard-action) .edit-grid,
+:host(.dashboard-action) .line-form,
+:host(.dashboard-action) .slide-edit-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px 24px;
+  margin: 0;
+  padding: 0;
+}
+:host(.dashboard-action) :is(.form-grid, .info-grid, .edit-grid, .line-form, .slide-edit-form) > * { min-width: 0; box-sizing: border-box; }
+:host(.dashboard-action) :is(.field-full, .wide, .edit-error) { grid-column: 1 / -1; }
+:host(.dashboard-action) :is(.form-grid, .info-grid, .edit-grid, .line-form, .slide-edit-form) > label,
+:host(.dashboard-action) .line-form > .field,
+:host(.dashboard-action) .transfer-modal > .field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--action-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+:host(.dashboard-action) :is(.form-grid, .info-grid, .edit-grid, .line-form, .slide-edit-form) label > small:first-child,
+:host(.dashboard-action) .line-form .field > :is(label, span:first-child) {
+  color: var(--action-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  margin: 0;
+}
+:host(.dashboard-action) :is(.form-grid, .info-grid, .edit-grid, .line-form, .slide-edit-form, .transfer-modal) :is(input:not([type="file"]), select, textarea),
+:host-context(.dashboard-operation) .destination-section > input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--action-line);
+  border-radius: 9px;
+  background: var(--action-surface);
+  color: var(--action-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+:host(.dashboard-action) :is(.form-grid, .info-grid, .edit-grid, .line-form, .slide-edit-form, .transfer-modal) :is(input, select, textarea):focus,
+:host-context(.dashboard-operation) .destination-section > input:focus {
+  outline: 2px solid #24836544;
+  outline-offset: 2px;
+  border-color: #248365;
+}
+:host(.dashboard-action) :is(.form-grid, .edit-grid) textarea { min-height: 104px; resize: vertical; }
+:host(.dashboard-action) :is(.info-grid, .edit-grid, .slide-edit-form) > div:not(.profile-actions):not(.panel-actions) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 16px;
+  border: 1px solid var(--action-line);
+  border-radius: 10px;
+  background: var(--action-soft);
+  overflow-wrap: anywhere;
+}
+:host(.dashboard-action) :is(.info-grid, .edit-grid, .slide-edit-form) > div > small { font-size: 11px; color: var(--action-muted); }
+:host(.dashboard-action) :is(.info-grid, .edit-grid, .slide-edit-form) > div > :is(strong, span) { font-size: 14px; color: var(--action-ink); }
+:host(.dashboard-action) .employee-picker-control input { padding-right: 38px; }
+:host(.dashboard-action) .employee-picker-list { max-height: 250px; overflow-y: auto; z-index: 5; }
+:host(.dashboard-action) .equipment-results { max-height: 260px; overflow-y: auto; margin: 6px 0 0; }
+:host(.dashboard-action) .selected-transfer { margin: 0; padding: 12px 14px; line-height: 1.6; overflow-wrap: anywhere; }
+:host(.dashboard-action) .photo-upload-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 14px 18px;
+  background: var(--action-soft);
+  border: 1px solid var(--action-line);
+  border-radius: 12px;
+}
+:host(.dashboard-action) .photo-upload-field > label { font-size: 12px; color: var(--action-ink); margin-right: auto; }
+:host(.dashboard-action) .photo-upload-button { width: auto; min-height: 42px; padding: 9px 14px; gap: 8px; border-radius: 9px; }
+:host(.dashboard-action) .dashboard-photo-preview { width: 56px; height: 56px; object-fit: cover; border: 1px solid var(--action-line); border-radius: 10px; }
+/* The single action bar lives outside the scrolling content. */
+:host(.dashboard-action) .form-actions,
+:host(.dashboard-action) .profile-actions,
+:host(.dashboard-action) .panel-actions,
+:host(.dashboard-action) .modal-actions,
+:host(.dashboard-action) .dashboard-stock > button,
+:host-context(.dashboard-operation) .reasignacion-actions { display: none; }
+:host(.dashboard-action) .dashboard-stock { padding: 20px; border: 1px solid var(--action-line); border-radius: 12px; background: var(--action-soft); line-height: 1.6; }
+:host(.dashboard-action) .dashboard-stock h3 { font-size: 18px; }
+:host(.dashboard-action) .transfer-modal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; align-items: start; }
+:host(.dashboard-action) .transfer-modal > label[for="linea-origen"] { grid-column: 1; grid-row: 1; }
+:host(.dashboard-action) .transfer-modal > label[for="equipo-destino"] { grid-column: 2; grid-row: 1; }
+:host(.dashboard-action) .transfer-origin { grid-column: 1; grid-row: 2; }
+:host(.dashboard-action) .transfer-destination { grid-column: 2; grid-row: 2; }
+:host-context(.dashboard-operation) .reasignacion-modal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; gap: 18px 24px; }
+:host-context(.dashboard-operation) .reasignacion-modal > * { min-width: 0; margin: 0; }
+:host-context(.dashboard-operation) .reasignacion-modal .selection-summary { grid-column: 1; grid-row: 1; }
+:host-context(.dashboard-operation) .reasignacion-modal .current-owner { grid-column: 1; grid-row: 2; }
+:host-context(.dashboard-operation) .reasignacion-modal .carta-warning { grid-column: 1; grid-row: 3; }
+:host-context(.dashboard-operation) .reasignacion-modal .destination-section { grid-column: 2; grid-row: 1 / span 4; }
+:host-context(.dashboard-operation) .empleados-lista { max-height: 360px; overflow-y: auto; }
+@media (max-width: 700px) {
+  :host(.dashboard-action) .form-grid,
+  :host(.dashboard-action) .info-grid,
+  :host(.dashboard-action) .edit-grid,
+  :host(.dashboard-action) .line-form,
+  :host(.dashboard-action) .slide-edit-form,
+  :host(.dashboard-action) .transfer-modal,
+  :host-context(.dashboard-operation) .reasignacion-modal { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  :host(.dashboard-action) .transfer-modal > label[for],
+  :host(.dashboard-action) .transfer-modal > .selected-transfer,
+  :host-context(.dashboard-operation) .reasignacion-modal > :is(.selection-summary, .current-owner, .carta-warning, .destination-section) { grid-column: 1; grid-row: auto; }
+  :host(.dashboard-action) .profile-header,
+  :host(.dashboard-action) .panel-header { padding: 16px; }
+  :host(.dashboard-action) .profile-heading { gap: 12px; }
+  :host(.dashboard-action) .profile-name-input { font-size: 16px; }
+}

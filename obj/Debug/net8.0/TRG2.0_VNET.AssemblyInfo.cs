@@ -15,7 +15,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TRG2.0_VNET")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ac1cf9386eb8dfa9390eec97c81f90dad58c9efd")]
 [assembly: System.Reflection.AssemblyProductAttribute("TRG2.0_VNET")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TRG2.0_VNET")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

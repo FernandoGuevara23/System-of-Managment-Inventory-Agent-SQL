@@ -178,8 +178,6 @@
         }
 
         .sello-texto { font-size: 90px; letter-spacing: 2px; align-items: center; justify-content: center; display: flex; }
-        .sello-estado.firmada { color: #1B5E20; }
-        .sello-estado.cerrada { color: #C62828; }
 
     .espacio {
     height: 13px; 
@@ -351,16 +349,6 @@
         Date of assignment: <span class="texto_datos">{{ assignment_date or 'Not recorded' }}</span>
     </div>
 
-    {% if estado_carta == 'FIRMADA' %}
-    <div class="sello-estado firmada" aria-label="Carta firmada">
-        <div class="sello-texto">Firmada</div>
-    </div>
-    {% elif estado_carta == 'CERRADA' %}
-    <div class="sello-estado cerrada" aria-label="Carta cerrada">
-
-        <div class="sello-texto">Cancelada</div>
-    </div>
-    {% endif %}
     </div>
 
 </body>

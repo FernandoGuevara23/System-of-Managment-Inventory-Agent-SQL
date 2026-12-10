@@ -21,6 +21,7 @@ export interface EquipoAsignado {
   Service_Tag: string;
   Payroll?: number | null;
   Tipo_Equipo: string;
+  Tipo_Equipo_Categoria?: 'EQUIPMENT' | 'CELLPHONE' | null;
   Marca: string;
   Modelo: string;
   Numero_Serie: string;

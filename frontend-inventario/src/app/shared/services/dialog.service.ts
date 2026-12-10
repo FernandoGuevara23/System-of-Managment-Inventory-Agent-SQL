@@ -31,8 +31,13 @@ export class DialogService {
     return this.open('confirm', message, title, severity).then((result) => result === true);
   }
 
-  prompt(message: string, title = 'Agregar comentario', placeholder = 'Escribe el motivo'): Promise<string | null> {
-    return this.open('prompt', message, title, 'info', placeholder).then((result) =>
+  prompt(
+    message: string,
+    title = 'Agregar comentario',
+    placeholder = 'Escribe el motivo',
+    severity: DialogSeverity = 'info'
+  ): Promise<string | null> {
+    return this.open('prompt', message, title, severity, placeholder).then((result) =>
       typeof result === 'string' ? result : null
     );
   }

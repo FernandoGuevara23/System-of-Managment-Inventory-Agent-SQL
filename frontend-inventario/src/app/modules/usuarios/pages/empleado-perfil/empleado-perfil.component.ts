@@ -1,10 +1,16 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { CartaResumenPersonasComponent } from '../../../../shared/components/carta-resumen-personas/carta-resumen-personas.component';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Location } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EmpleadosService } from '../../../../services/empleados.service';
+import { EquiposService } from '../../../../services/equipos.service';
+import { DepartamentosService } from '../../../../services/departamentos.service';
+import { Departamento } from '../../../../models/departamento.model';
 import { Empleado, EquipoAsignado } from '../../../../models/empleados.model';
+import { optimizeEmployeePhoto } from '../../../../shared/utils/employee-photo';
 import { Equipo } from '../../../../models/equipos.model';
 import { ReasignarEquipoComponent } from '../reasignar-equipo/reasignar-equipo.component';
 import { ReportesService } from '../../../../services/reportes.service';
@@ -20,26 +26,34 @@ import {lucideArrowLeft as remixArrowLeftLine} from '@ng-icons/lucide';
 import { phosphorArrowsLeftRightBold } from '@ng-icons/phosphor-icons/bold';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
 import type { AlertType } from '../../../../shared/components/alert/alert.component';
+import { DialogService } from '../../../../shared/services/dialog.service';
 @Component({
   selector: 'app-empleado-perfil',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, AlertComponent, ReasignarEquipoComponent, CartaGeneracionComponent, NgIconComponent],
+  imports: [CartaResumenPersonasComponent, CommonModule, ReactiveFormsModule, FormsModule, AlertComponent, ReasignarEquipoComponent, CartaGeneracionComponent, NgIconComponent],
   templateUrl: './empleado-perfil.component.html',
   viewProviders: [provideIcons({ remixImageUploadLine,fluentDocumentPdf, aspectsEdit, phosphorArrowsLeftRightBold, fluentPeopleEditFilled, fluentPersonEdit, remixArrowLeftLine })],
   styleUrls: ['./empleado-perfil.component.css']
 })
 export class EmpleadoPerfilComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly departamentosService = inject(DepartamentosService);
+  private readonly equiposService = inject(EquiposService);
+  private readonly dialogs = inject(DialogService);
+  departamentos: Departamento[] = [];
   empleado: Empleado | null = null;
   cargando = true;
   error = '';
   mensaje = '';
   tipoMensaje: AlertType = 'success';
   editando = false;
+  guardandoEdicion = false;
   edicionForm!: FormGroup;
   fotoSeleccionada: File | null = null;
   vistaPreviaFoto = '';
   equipoParaReasignar: Equipo | null = null;
   equiposParaReasignar: EquipoAsignado[] = [];
+  devolviendoPrestamos = new Set<string>();
 
   mostrarModalCarta = false;
   tipoCartaModal: 'INDIVIDUAL' | 'COMPARTIDA' | null = null;
@@ -60,6 +74,15 @@ export class EmpleadoPerfilComponent implements OnInit {
     private readonly cartasService: CartaResponsivaService
   ) {
     this.edicionForm = this.formBuilder.group({
+      Full_Name: [{ value: '', disabled: true }],
+      User_Name: [{ value: '', disabled: true }],
+      Departament: [''],
+      Manager: ['', Validators.maxLength(50)],
+      Area: [{ value: '', disabled: true }],
+      Position: [{ value: '', disabled: true }],
+      OUnit: [{ value: '', disabled: true }],
+      CC: [{ value: '', disabled: true }],
+
       Estado: [true],
       Correo: ['', Validators.email]
     });
@@ -83,17 +106,54 @@ export class EmpleadoPerfilComponent implements OnInit {
     }
 
     this.cargarEstadosCartas();
-    this.empleadosService.obtenerPorId(payroll).subscribe({
+    this.cargarDepartamentos();
+    this.cargarEmpleado(payroll);
+    this.departamentosService.cambios$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.cargarDepartamentos();
+      this.cargarEmpleado(payroll);
+    });
+  }
+
+  private cargarDepartamentos(): void {
+    this.departamentosService.obtenerTodos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: respuesta => {
+        this.departamentos = respuesta.data ?? [];
+        this.changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.error = 'No se pudieron cargar los departamentos.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  cambiarDepartamento(event: Event): void {
+    const nombre = (event.target as HTMLSelectElement).value;
+    const departamento = this.departamentos.find(d => d.Nombre_Departamento === nombre);
+    const manager = this.edicionForm.get('Manager');
+    manager?.setValue(departamento?.Manager_Asignado ?? '');
+    manager?.markAsDirty();
+    this.changeDetectorRef.markForCheck();
+  }
+
+  private cargarEmpleado(payroll: number): void {
+    this.empleadosService.obtenerPorId(payroll).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (respuesta) => {
         this.empleado = respuesta.data ?? null;
         if (!this.empleado) {
           this.error = 'Empleado no encontrado';
         }
-        if (this.empleado) {
+        if (this.empleado && !this.editando) {
           this.edicionForm.reset({
+      ...this.empleado,
             Estado: this.empleado.Estado,
             Correo: this.empleado.Correo ?? ''
           });
+        } else if (this.empleado) {
+          for (const campo of ['Departament', 'Manager'] as const) {
+            const control = this.edicionForm.get(campo);
+            if (control?.pristine) control.setValue(this.empleado[campo] ?? '');
+          }
         }
         this.cargando = false;
         this.changeDetectorRef.markForCheck();
@@ -184,6 +244,7 @@ export class EmpleadoPerfilComponent implements OnInit {
       return;
     }
     this.edicionForm.reset({
+      ...this.empleado,
       Estado: this.empleado.Estado,
       Correo: this.empleado.Correo ?? ''
     });
@@ -199,29 +260,62 @@ export class EmpleadoPerfilComponent implements OnInit {
     this.edicionForm.reset({ Estado: true, Correo: '' });
   }
 
-  seleccionarFoto(event: Event): void {
+  abrirSelectorFoto(input: HTMLInputElement): void {
+    if (!this.editando || this.guardandoEdicion) return;
+    if (typeof input.showPicker !== 'function') {
+      input.click();
+      return;
+    }
+    try {
+      input.showPicker();
+    } catch {
+      input.click();
+    }
+  }
+
+  async seleccionarFoto(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const archivo = input.files?.[0];
     if (!archivo) {
       return;
     }
 
-    this.fotoSeleccionada = archivo;
+    try {
+      this.fotoSeleccionada = await optimizeEmployeePhoto(archivo);
+      this.error = '';
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'No se pudo procesar la foto.';
+      input.value = '';
+      this.fotoSeleccionada = null;
+      this.vistaPreviaFoto = this.obtenerUrlFoto(this.empleado?.Foto_URL);
+      this.changeDetectorRef.markForCheck();
+      return;
+    }
+
     const lector = new FileReader();
     lector.onload = () => {
       this.vistaPreviaFoto = typeof lector.result === 'string' ? lector.result : '';
       this.changeDetectorRef.markForCheck();
     };
-    lector.readAsDataURL(archivo);
+    lector.readAsDataURL(this.fotoSeleccionada);
   }
 
-  guardarEdicion(): void {
-    if (!this.empleado) {
+  normalizarNombre(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const nombre = input.value.toUpperCase();
+    if (input.value !== nombre) {
+      input.value = nombre;
+      this.edicionForm.get('Full_Name')?.setValue(nombre);
+    }
+  }
+
+  guardarempleado(): void {
+    if (!this.empleado || this.guardandoEdicion) {
       return;
     }
     if (this.edicionForm.invalid) {
       this.edicionForm.markAllAsTouched();
-      this.error = 'Correo Invalido';
+      this.error = 'Revisa el formato del correo y que el manager no exceda 50 caracteres.';
       
       this.mensaje = '';
       this.changeDetectorRef.markForCheck();
@@ -230,12 +324,20 @@ export class EmpleadoPerfilComponent implements OnInit {
     const datos = new FormData();
     datos.append('Estado', String(this.edicionForm.get('Estado')?.value));
     datos.append('Correo', (this.edicionForm.get('Correo')?.value ?? '').trim());
+    // Omit untouched organization fields so another catalog correction cannot
+    // be undone by saving an older open profile.
+    for (const campo of ['Departament', 'Manager']) {
+      const control = this.edicionForm.get(campo);
+      if (control?.dirty) datos.append(campo, (control.value ?? '').trim());
+    }
     if (this.fotoSeleccionada) {
       datos.append('foto', this.fotoSeleccionada);
     }
 
+    this.guardandoEdicion = true;
     this.empleadosService.actualizar(this.empleado.Payroll, datos).subscribe({
       next: (respuesta) => {
+        this.guardandoEdicion = false;
         if (respuesta.data) {
           this.empleado = respuesta.data;
         }
@@ -243,18 +345,20 @@ export class EmpleadoPerfilComponent implements OnInit {
         this.fotoSeleccionada = null;
         this.vistaPreviaFoto = '';
         const empleadoInactivo = !this.empleado?.Estado;
-        this.tipoMensaje = empleadoInactivo ? 'error' : 'warning';
+        this.tipoMensaje = 'success';
         this.mensaje = empleadoInactivo
           ? 'Empleado actualizado y marcado como inactivo.'
           : 'Empleado actualizado correctamente';
         this.error = '';
         this.edicionForm.reset({
+          ...this.empleado,
           Estado: this.empleado?.Estado ?? true,
           Correo: this.empleado?.Correo ?? ''
         });
         this.changeDetectorRef.markForCheck();
       },
       error: (respuesta) => {
+        this.guardandoEdicion = false;
         this.error = respuesta.error?.error ?? 'No se pudo actualizar el empleado';
         this.changeDetectorRef.markForCheck();
       }
@@ -283,7 +387,46 @@ export class EmpleadoPerfilComponent implements OnInit {
   }
 
   equiposGenerales(): EquipoAsignado[] {
-    return (this.empleado?.Equipos ?? []).filter((equipo) => !this.esTelefono(equipo));
+    return (this.empleado?.Equipos ?? []).filter((equipo) => !this.esTelefono(equipo) && !this.esPrestado(equipo));
+  }
+
+  equiposPrestados(): EquipoAsignado[] {
+    return (this.empleado?.Equipos ?? []).filter((equipo) => this.esPrestado(equipo));
+  }
+
+  esPrestado(equipo: EquipoAsignado): boolean {
+    return (equipo.Estado ?? '').trim().toLowerCase() === 'prestado';
+  }
+
+  async devolverPrestamo(equipo: EquipoAsignado): Promise<void> {
+    const empleado = this.empleado;
+    if (!empleado || !this.esPrestado(equipo)) return;
+    const confirmed = await this.dialogs.confirm(
+      `¿Devolver ${equipo.Service_Tag} a stock? El equipo quedará Disponible y se cerrarán las cartas abiertas, conservando el historial y los documentos.`,
+      'Devolver préstamo a stock', 'warning');
+    if (this.destroyRef.destroyed || !confirmed) return;
+    this.devolviendoPrestamos.add(equipo.Service_Tag);
+    this.equiposService.regresarStock(equipo.Service_Tag, empleado.Payroll).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: respuesta => {
+        this.devolviendoPrestamos.delete(equipo.Service_Tag);
+        if (!respuesta.success) {
+          this.error = respuesta.error ?? 'No se pudo devolver el equipo a stock.';
+        } else {
+          this.mensaje = 'Préstamo devuelto. El equipo está Disponible y se quitó de los equipos del empleado.';
+          this.tipoMensaje = 'success';
+          this.cargarEmpleado(empleado.Payroll);
+          this.cargarEstadosCartas();
+        }
+        this.changeDetectorRef.markForCheck();
+      },
+      error: respuesta => {
+        this.devolviendoPrestamos.delete(equipo.Service_Tag);
+        this.error = respuesta.error?.error ?? 'No se pudo devolver el equipo a stock.';
+        this.changeDetectorRef.markForCheck();
+      }
+    });
   }
 
   equiposDisponiblesCarta(): EquipoAsignado[] {
@@ -294,13 +437,17 @@ export class EmpleadoPerfilComponent implements OnInit {
   }
 
   equiposTelefono(): EquipoAsignado[] {
-    return (this.empleado?.Equipos ?? []).filter((equipo) => this.esTelefono(equipo));
+    return (this.empleado?.Equipos ?? []).filter((equipo) => this.esTelefono(equipo) && !this.esPrestado(equipo));
   }
 
   equiposCompartidosDelEmpleado(): EquipoCompartidoCarta[] {
     return this.empleado
       ? this.cartasService.equiposCompartidosDeEmpleado(this.cartasResponsivas, this.empleado.Payroll)
       : [];
+  }
+
+  resumenCarta(serviceTag: string): CartaResponsiva | null {
+    return this.cartasService.cartaRecienteDeEquipo(this.cartasResponsivas, serviceTag);
   }
 
   personasCompartidasDeEquipo(serviceTag: string): PersonaCarta[] {
@@ -333,8 +480,7 @@ export class EmpleadoPerfilComponent implements OnInit {
   }
 
   esTelefono(equipo: EquipoAsignado): boolean {
-    const tipo = (equipo.Tipo_Equipo ?? '').toLowerCase();
-    return tipo.includes('teléfono') || tipo.includes('telefono') || tipo.includes('iphone');
+    return equipo.Tipo_Equipo_Categoria === 'CELLPHONE';
   }
 
   abrirReasignacion(equipo: EquipoAsignado): void {
@@ -402,7 +548,7 @@ export class EmpleadoPerfilComponent implements OnInit {
     this.actualizarCartaEnListado(carta);
     this.estadoCartaPorEquipo.set(this.normalizarServiceTag(carta.service_tag), carta.estado);
     this.tipoMensaje = 'success';
-    this.mensaje = `Carta ${carta.id} generada sin enviar. Puedes revisar el PDF y enviarla desde esta ventana.`;
+    this.mensaje = `Carta generada: ${carta.nombre_archivo ?? 'PDF'}. Puedes revisar el PDF y enviarla desde esta ventana.`;
     this.changeDetectorRef.markForCheck();
   }
 
@@ -410,7 +556,7 @@ export class EmpleadoPerfilComponent implements OnInit {
     this.actualizarCartaEnListado(carta);
     this.estadoCartaPorEquipo.set(this.normalizarServiceTag(carta.service_tag), carta.estado);
     this.tipoMensaje = 'success';
-    this.mensaje = `Carta ${carta.id} enviada por correo correctamente.`;
+    this.mensaje = carta.seguimiento_individual ? 'Seguimiento de participantes actualizado.' : `Carta enviada por correo correctamente: ${carta.nombre_archivo ?? 'PDF'}.`;
     this.changeDetectorRef.markForCheck();
   }
 

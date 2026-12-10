@@ -84,6 +84,11 @@ public partial class InventarioDbContext : DbContext
             entity.Property(e => e.Nombre_Tipo_Equipo)
                 .HasMaxLength(100)
                 .IsUnicode(false);
+
+            entity.Property(e => e.Categoria)
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasDefaultValue("EQUIPMENT");
         });
 
         modelBuilder.Entity<Donacione>(entity =>
@@ -113,6 +118,7 @@ public partial class InventarioDbContext : DbContext
         modelBuilder.Entity<Empleado>(entity =>
         {
             entity.HasKey(e => e.Payroll);
+  
 
             entity.HasIndex(e => e.Departamento_Id, "IX_Empleados_Departamento_Id");
 
@@ -161,10 +167,6 @@ public partial class InventarioDbContext : DbContext
                 .IsUnique()
                 .HasFilter("([Hostname] IS NOT NULL)");
 
-            entity.HasIndex(e => e.MAC, "UX_Equipos_MAC_NotNull")
-                .IsUnique()
-                .HasFilter("([MAC] IS NOT NULL)");
-
             entity.Property(e => e.Service_Tag)
                 .HasMaxLength(50)
                 .IsUnicode(false);
@@ -180,7 +182,7 @@ public partial class InventarioDbContext : DbContext
                 .HasDefaultValue("Disponible");
             entity.Property(e => e.Fecha_Creacion)
                 .HasDefaultValueSql("(getdate())")
-                .HasColumnType("datetime");
+                .HasColumnType( "datetime");
             entity.Property(e => e.Hostname)
                 .HasMaxLength(50)
                 .IsUnicode(false);
@@ -286,6 +288,8 @@ public partial class InventarioDbContext : DbContext
 
         modelBuilder.Entity<Movimientos_Equipo>(entity =>
         {
+            entity.ToTable("Movimientos_Equipos");
+
             entity.Property(e => e.Accion)
                 .HasMaxLength(30)
                 .IsUnicode(false);
@@ -297,6 +301,9 @@ public partial class InventarioDbContext : DbContext
                 .HasColumnType("datetime");
             entity.Property(e => e.Hostname)
                 .HasMaxLength(50)
+                .IsUnicode(false);
+            entity.Property(e => e.Modulo)
+                .HasMaxLength(20)
                 .IsUnicode(false);
             entity.Property(e => e.Service_Tag)
                 .HasMaxLength(50)

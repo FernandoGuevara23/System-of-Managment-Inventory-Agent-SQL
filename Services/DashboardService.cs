@@ -32,15 +32,19 @@ public sealed class DashboardService(InventarioDbContext db)
                     from equipment in matches.DefaultIfEmpty()
                     where line.Account != null && line.Account.Trim() != ""
                         && line.Numero_Telefono != null && line.Numero_Telefono.Trim() != "" && line.Total_cuenta != null
-                        && (equipment == null || (equipment.Tipo_Equipo != null && (
-                            equipment.Tipo_Equipo.Trim().ToLower().Contains("telefono") || equipment.Tipo_Equipo.Trim().ToLower().Contains("teléfono")
-                            || equipment.Tipo_Equipo.Trim().ToLower().Contains("teléfonos") || equipment.Tipo_Equipo.Trim().ToLower().Contains("celular")
-                            || equipment.Tipo_Equipo.Trim().ToLower().Contains("smartphone") || equipment.Tipo_Equipo.Trim().ToLower().Contains("iphone"))))
+                        && (equipment == null
+                            || equipment.Tipo_EquipoNavigation != null
+                                && equipment.Tipo_EquipoNavigation.Categoria.Trim().ToUpper() == EquiposService.CellphoneCategory
+                            || equipment.Tipo_EquipoNavigation == null && equipment.Tipo_Equipo != null && (
+                                equipment.Tipo_Equipo.Trim().ToLower().Contains("telefono") || equipment.Tipo_Equipo.Trim().ToLower().Contains("teléfono")
+                                || equipment.Tipo_Equipo.Trim().ToLower().Contains("teléfonos") || equipment.Tipo_Equipo.Trim().ToLower().Contains("celular")
+                                || equipment.Tipo_Equipo.Trim().ToLower().Contains("smartphone") || equipment.Tipo_Equipo.Trim().ToLower().Contains("iphone")))
                     select new { line, equipment };
         var totalLines = await lines.CountAsync();
-        var activeLines = await lines.CountAsync(x => x.equipment != null && x.equipment.Estado != null
-            && !OutsideInventory.Contains(x.equipment.Estado.Trim().ToLower())
-            && (x.line.Estado == null || x.line.Estado.Trim() == "" || x.line.Estado == "Activa"));
+        var activeLines = await lines.CountAsync(x =>
+            x.line.Estado != null && x.line.Estado.Trim().ToLower() == "activa"
+            && x.equipment != null && x.equipment.Payroll != null
+            && db.Empleados.Any(employee => employee.Payroll == x.equipment.Payroll));
         var scrap = await Pending(db.Scraps, "ENVIO_A_SCRAP", "ENVIADO_A_RECICLADORA");
         var donations = await Pending(db.Donaciones, "ENVIO_A_DONACION", "ENVIADO_A_DONACION");
         var production = await Pending(db.Produccions, "ENVIO_A_PRODUCCION", "ENVIADO_A_PRODUCCION");

@@ -34,6 +34,8 @@ public sealed class EmpleadosController(EmpleadosService employees, EmpleadoPhot
         return PhysicalFile(path, Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg");
     }
     [HttpPost]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
     public async Task<IActionResult> Create()
     {
         if (!Request.HasFormContentType) return Error(400, "Se requiere payroll");
@@ -53,6 +55,8 @@ public sealed class EmpleadosController(EmpleadosService employees, EmpleadoPhot
         finally { if (!committed) photos.RemoveNew(photo); }
     }
     [HttpPut("{payroll:int:min(0)}")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
     public async Task<IActionResult> Update(int payroll)
     {
         Dictionary<string, JsonElement> data;
@@ -94,6 +98,7 @@ public sealed class EmpleadosController(EmpleadosService employees, EmpleadoPhot
         }
         catch (DbUpdateException e) { logger.LogWarning(e, "No se pudo desactivar empleado"); return Error(404, "No se pudo desactivar el empleado."); }
     }
+    [HttpPost("previsualizar-excel")]
     [HttpPost("cargar-excel")]
     public async Task<IActionResult> Import()
     {
@@ -109,9 +114,36 @@ public sealed class EmpleadosController(EmpleadosService employees, EmpleadoPhot
             await using var stream = new MemoryStream();
             await file.CopyToAsync(stream, HttpContext.RequestAborted);
             stream.Position = 0;
-            var processed = await excel.ImportAsync(stream, Path.GetFileName(file.FileName), Actor);
-            return Ok(new { mensaje = $"Se procesaron {processed} empleados correctamente." });
+            if (Request.Path.Value!.TrimEnd('/').EndsWith("/previsualizar-excel", StringComparison.OrdinalIgnoreCase))
+                return Ok(await excel.PreviewAsync(stream));
+            Dictionary<string, string>? references = null;
+            if (form.TryGetValue("managers_departamento", out var choices))
+            {
+                try
+                {
+                    if (choices.Count != 1 || string.IsNullOrWhiteSpace(choices[0]))
+                        return BadRequest(new { error = "Las referencias de departamentos no tienen un formato válido." });
+                    references = JsonSerializer.Deserialize<Dictionary<string, string>>(choices[0]!);
+                    if (references is null)
+                        return BadRequest(new { error = "Las referencias de departamentos no tienen un formato válido." });
+                }
+                catch (JsonException)
+                { return BadRequest(new { error = "Las referencias de departamentos no tienen un formato válido." }); }
+            }
+            var result = await excel.ImportWithResultAsync(stream, Path.GetFileName(file.FileName), Actor, references);
+            return Ok(new {
+                mensaje = $"Importación completada: {result.nuevos} empleados nuevos, {result.actualizados} actualizados, "
+                    + $"{result.departamentosNuevos} departamentos nuevos y {result.referenciasGuardadas} referencias de departamento guardadas.",
+                result.procesados, result.nuevos, result.actualizados, result.departamentosNuevos,
+                result.empleadosConManager, result.referenciasGuardadas, result.departamentos
+            });
         }
+        catch (EmpleadoImportPersistenceException e)
+        {
+            logger.LogWarning(e, "Se canceló la importación porque no se conservaron los managers, departamentos o referencias del catálogo");
+            return Conflict(new { error = e.Message });
+        }
+        catch (EmpleadoReferenceValidationException e) { return BadRequest(new { error = e.Message }); }
         catch (EmpleadoValidationException e) { return StatusCode(500, new { error = e.Message }); }
         catch (Exception e) when (e is not OperationCanceledException)
         { logger.LogWarning(e, "Falló carga Excel de empleados"); return StatusCode(500, new { error = "Error al cargar empleados desde Excel. Comprueba el archivo, sus valores y las referencias al catálogo." }); }

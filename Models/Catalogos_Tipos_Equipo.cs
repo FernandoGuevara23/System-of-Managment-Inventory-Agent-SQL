@@ -9,5 +9,7 @@ public partial class Catalogos_Tipos_Equipo
 
     public string Nombre_Tipo_Equipo { get; set; } = null!;
 
+    public string Categoria { get; set; } = "EQUIPMENT";
+
     public virtual ICollection<Equipo> Equipos { get; set; } = new List<Equipo>();
 }

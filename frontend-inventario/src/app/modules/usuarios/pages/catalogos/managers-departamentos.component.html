@@ -1,0 +1,134 @@
+<section class="manager-overview" aria-labelledby="managers-title">
+  <header class="overview-heading">
+    <div><h3 id="managers-title">Managers</h3><p>Despliega una fila para consultar sus departamentos.</p></div>
+  
+  </header>
+
+  <div class="manager-metrics">
+    <div><span>Managers</span><strong>{{ cargando || error ? '—' : managers.length }}</strong></div>
+    <div><span>Departamentos con responsable</span><strong>{{ cargando || error ? '—' : departamentosConResponsable }}</strong></div>
+    <div><span>Departamentos sin responsable</span><strong>{{ cargando || error ? '—' : sinResponsable.length }}</strong></div>
+  </div>
+
+  <div class="manager-controls">
+    <label class="manager-search">
+      <span class="sr-only">Buscar manager o departamento</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></svg>
+      <input type="search" appSearchClear [value]="busqueda" (input)="buscar($event)" placeholder="Buscar manager o departamento…" />
+    </label>
+    <div class="mode-buttons" role="group" aria-label="Filtrar managers por responsabilidad">
+      <button type="button" [class.active]="vista === 'todos'" [attr.aria-pressed]="vista === 'todos'" (click)="cambiarVista('todos')">Todos</button>
+      <button type="button" [class.active]="vista === 'responsables'" [attr.aria-pressed]="vista === 'responsables'" (click)="cambiarVista('responsables')">Responsables</button>
+      <button type="button" [class.active]="vista === 'reportes'" [attr.aria-pressed]="vista === 'reportes'" (click)="cambiarVista('reportes')">Con empleados a cargo</button>
+    </div>
+  </div>
+
+  @if (cargando) {
+    <div class="state-message" role="status">Cargando managers y departamentos…</div>
+  } @else if (error) {
+    <div class="state-message error-message" role="alert"><span>{{ error }}</span><button type="button" (click)="actualizar.emit()">Reintentar</button></div>
+  } @else {
+    <div class="manager-results"><small role="status">{{ managersFiltrados.length }} de {{ managers.length }} managers</small></div>
+    <div class="manager-grid">
+      @for (manager of visibles; track manager.clave; let indice = $index) {
+        <article class="manager-row" [class.expanded]="managerAbierto === manager.clave">
+          <div class="manager-row-heading">
+            <button class="manager-toggle" type="button" [attr.aria-expanded]="managerAbierto === manager.clave" [attr.aria-controls]="'manager-associations-' + indice" (click)="alternarManager(manager)">
+              <span class="manager-avatar" aria-hidden="true">{{ manager.iniciales }}</span>
+              <span class="manager-row-name"><strong>{{ manager.nombre }}</strong><span class="manager-counts"><span>Responsable en {{ manager.aCargo.length }}</span><span>Con reportes en {{ manager.reportes.length + manager.responsablesConReportes }}</span></span></span>
+              <svg class="expand-arrow" [class.rotated]="managerAbierto === manager.clave" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <div class="manager-row-actions"><button class="edit-manager-name" type="button" [disabled]="bloqueado || guardandoManager" (click)="abrirEdicion(manager)" [attr.aria-label]="'Editar nombre de ' + manager.nombre">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 20l1-5L17 3l4 4L9 19z" /></svg><span>Editar nombre</span>
+            </button>
+            <button class="remove-manager" type="button" [disabled]="bloqueado || guardandoManager" (click)="abrirEdicion(manager, 'eliminar')" [attr.aria-label]="'Eliminar manager ' + manager.nombre" title="Eliminar manager">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7" /></svg><span>Eliminar</span>
+            </button></div>
+          </div>
+          @if (managerAbierto === manager.clave) {
+          <div class="manager-details" [id]="'manager-associations-' + indice">
+          @if (manager.aCargo.length) {
+            <div class="manager-associations">
+              <h5>Responsable de <span>{{ manager.aCargo.length }} departamentos</span></h5>
+              <div class="department-links">
+                @for (departamento of manager.aCargo; track departamento.Id) {
+                  <button class="department-link" type="button" (click)="editarDepartamento.emit(departamento)" [attr.aria-label]="'Editar departamento ' + departamento.Nombre_Departamento" title="Editar departamento">
+                    <span>{{ departamento.Nombre_Departamento }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 20l1-5L17 3l4 4L9 19z" /></svg>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          @if (manager.reportes.length) {
+            <div class="manager-associations employee-associations">
+              <h5>Le reportan empleados de <span>{{ manager.reportes.length }}</span></h5>
+              <div class="department-links">
+                @for (departamento of manager.reportes; track departamento.Id) {
+                  <button class="department-link" type="button" (click)="editarDepartamento.emit(departamento)" [attr.aria-label]="'Editar departamento ' + departamento.Nombre_Departamento" title="Tiene empleados que le reportan; no es la referencia del departamento">
+                    <span>{{ departamento.Nombre_Departamento }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 20l1-5L17 3l4 4L9 19z" /></svg>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          </div>
+          }
+        </article>
+      } @empty {
+        <div class="state-message empty-managers">
+          <strong>{{ managers.length ? 'No hay managers que coincidan.' : 'Todavía no hay managers registrados.' }}</strong>
+          <p>{{ managers.length ? 'Ajusta la búsqueda o los filtros.' : 'Registra una referencia de departamento o importa empleados con su manager.' }}</p>
+          @if (busqueda || vista !== 'todos') { <button type="button" (click)="limpiarFiltros()">Limpiar filtros</button> }
+        </div>
+      }
+    </div>
+
+    @if (managersFiltrados.length) {
+      <footer class="manager-pagination">
+        <label>Por página <select [value]="porPagina" (change)="cambiarCantidad($event)"><option value="12">12</option><option value="24">24</option><option value="48">48</option></select></label>
+        <nav aria-label="Páginas de managers"><button type="button" [disabled]="pagina === 1" (click)="cambiarPagina(-1)" aria-label="Página anterior de managers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg></button><span>Página {{ pagina }} de {{ totalPaginas }}</span><button type="button" [disabled]="pagina === totalPaginas" (click)="cambiarPagina(1)" aria-label="Página siguiente de managers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg></button></nav>
+      </footer>
+    }
+    @if (sinResponsable.length) {
+      <details class="unassigned-departments">
+        <summary>{{ sinResponsable.length }} {{ sinResponsable.length === 1 ? 'departamento sin responsable en el catálogo' : 'departamentos sin responsable en el catálogo' }}</summary>
+        <div class="department-links">
+          @for (departamento of sinResponsable; track departamento.Id) { <button class="department-link" type="button" (click)="editarDepartamento.emit(departamento)" [attr.aria-label]="'Editar departamento ' + departamento.Nombre_Departamento">{{ departamento.Nombre_Departamento }}</button> }
+        </div>
+      </details>
+    }
+  }
+</section>
+
+<dialog #editorManager class="manager-dialog" [class.removing]="modoManager === 'eliminar'" aria-labelledby="editar-manager-title" (cancel)="$event.preventDefault(); cerrarEdicion()">
+  @if (managerEditado; as manager) {
+    <form (ngSubmit)="guardarManager()" [attr.aria-busy]="guardandoManager">
+      <header class="editor-heading"><div><h3 id="editar-manager-title">{{ modoManager === 'eliminar' ? 'Eliminar manager' : 'Editar nombre del manager' }}</h3></div><button type="button" aria-label="Cerrar" [disabled]="guardandoManager" (click)="cerrarEdicion()">×</button></header>
+      <div class="editor-body">
+        <p class="current-manager">Manager actual <strong>{{ manager.nombre }}</strong></p>
+        @if (modoManager === 'eliminar') {
+          <p class="remove-warning">En los departamentos seleccionados se quitará esta referencia y sus empleados quedarán sin este manager. Se conservarán los departamentos, empleados e historial.</p>
+        } @else {
+          <label class="manager-name"><span>Nuevo nombre</span><input name="nuevoManager" [(ngModel)]="nuevoNombre" maxlength="50" required autocomplete="off" [disabled]="guardandoManager" /></label>
+        }
+        <div class="selection-heading"><h4>Departamentos que se actualizarán</h4><span>{{ seleccionados.size }} de {{ departamentosEdicion.length }}</span></div>
+        <button type="button" class="select-all" [class.selected]="todosSeleccionados" [disabled]="guardandoManager || !departamentosEdicion.length" [attr.aria-pressed]="todosSeleccionados" (click)="seleccionarTodos()"><span class="selection-indicator" [class.partial]="seleccionados.size > 0 && !todosSeleccionados" aria-hidden="true"></span><span>Seleccionar todos</span></button>
+        <div class="department-selection" role="group" aria-label="Departamentos para cambiar el manager">
+          @for (departamento of departamentosEdicion; track departamento.Id) {
+            <button type="button" class="department-option" [class.selected]="seleccionados.has(departamento.Id)" [attr.aria-pressed]="seleccionados.has(departamento.Id)" [disabled]="guardandoManager" (click)="seleccionarDepartamento(departamento.Id)">
+              <span class="selection-indicator" aria-hidden="true"></span>
+              <span><strong>{{ departamento.Nombre_Departamento }}</strong><small>{{ esResponsable(departamento) ? 'Responsable del departamento' : 'Solo empleados que le reportan' }}</small></span>
+            </button>
+          }
+        </div>
+        @if (modoManager === 'eliminar') {
+          <button type="button" class="remove-confirmation" [class.selected]="confirmarRetiro" [attr.aria-pressed]="confirmarRetiro" [disabled]="guardandoManager || !seleccionados.size" (click)="confirmarRetiro = !confirmarRetiro">
+            <span class="selection-indicator" aria-hidden="true"></span><span>Confirmo quitar a {{ manager.nombre }} de los {{ seleccionados.size }} departamentos seleccionados y de sus empleados que le reportan.</span>
+          </button>
+        }
+        @if (errorManager) { <p class="manager-edit-error" role="alert">{{ errorManager }}</p> }
+      </div>
+      <footer class="editor-footer"><span role="status">{{ guardandoManager ? 'Guardando cambios…' : seleccionados.size + ' departamentos seleccionados' }}</span><div><button type="button" [disabled]="guardandoManager" (click)="cerrarEdicion()">Cancelar</button><button class="save-manager" [class.delete-manager]="modoManager === 'eliminar'" type="submit" [disabled]="!puedeGuardarManager" (click)="guardarManager()">{{ guardandoManager ? 'Guardando…' : modoManager === 'eliminar' ? 'Eliminar manager' : 'Guardar cambios' }}</button></div></footer>
+    </form>
+  }
+</dialog>

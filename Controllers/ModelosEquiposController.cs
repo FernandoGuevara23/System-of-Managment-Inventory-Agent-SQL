@@ -11,15 +11,28 @@ public sealed class ModelosEquiposController(ModelosEquiposService service, ILog
 {
     [HttpGet("dashboard")]
     [HttpGet("modelos")]
-    public async Task<IActionResult> Summary() => Ok(new { success = true, data = await service.Summary() });
+    public async Task<IActionResult> Summary(CancellationToken cancellationToken) =>
+        Ok(new { success = true, data = Request.Query["inventario"] == "true"
+            ? (object)await service.InventorySummary(cancellationToken) : await service.Summary() });
 
     [HttpGet("modelos/equipos")]
-    public async Task<IActionResult> Details()
+    public async Task<IActionResult> Details(CancellationToken cancellationToken)
     {
         var model = Request.Query["modelo"].FirstOrDefault() ?? "";
-        if (string.IsNullOrWhiteSpace(model)) return BadRequest(new { success = false, error = "Se requiere el nombre del modelo." });
+        var inventory = Request.Query["inventario"] == "true";
+        if (string.IsNullOrWhiteSpace(model) && !(inventory && Request.Query.ContainsKey("modelo")))
+            return BadRequest(new { success = false, error = "Se requiere el nombre del modelo." });
         try
         {
+            if (inventory)
+            {
+                var type = Request.Query["tipo"].FirstOrDefault() ?? "";
+                var brand = Request.Query["marca"].FirstOrDefault() ?? "";
+                if (!Request.Query.ContainsKey("tipo") || !Request.Query.ContainsKey("marca") || new[] { model, type, brand }.Any(v => v.Length > 50))
+                    return BadRequest(new { success = false, error = "Indica el tipo, la marca y el modelo (máximo 50 caracteres por campo)." });
+                var rows = await service.InventoryDetails(model, type, brand, cancellationToken);
+                return Ok(new { success = true, data = rows, total = rows.Length });
+            }
             var data = await service.Details(model);
             return Ok(new { success = true, data, total = data.Count });
         }

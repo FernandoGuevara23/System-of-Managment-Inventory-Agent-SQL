@@ -1,0 +1,97 @@
+{
+  "domain": "movimientos",
+  "view": "agenteia.Movimientos",
+  "description": "Historial de operaciones registradas sobre los equipos del sistema de inventario.",
+  "granularity": "Cada fila representa un movimiento registrado, no un equipo único.",
+  "primaryKey": "Movimiento_Id",
+  "columns": {
+    "Movimiento_Id": {
+      "description": "Identificador único del movimiento."
+    },
+    "Service_Tag": {
+      "description": "Identificador del equipo relacionado."
+    },
+    "Accion": {
+      "description": "Código original de la operación registrada.",
+      "knownValues": [
+        "IMPORTACION_LINEA",
+        "CREACION",
+        "ACTUALIZACION",
+        "Reasignación",
+        "CARTA_CREADA",
+        "CARTA_CERRADA",
+        "ENVIO_A_SCRAP",
+        "ENVIADO_A_RECICLADORA",
+        "CARTA_ENVIADA",
+        "CARGA_MASIVA",
+        "ENVIO_A_DONACION",
+        "CARTA_FIRMADA_ARCHIVO",
+        "Cambio de línea",
+        "PARTICIPANTE_AGREGADO",
+        "PARTICIPANTE_RETIRADO",
+        "CARTA_PDF_VINCULADO",
+        "ENVIADO_A_DONACION",
+        "ENVIADO_A_PRODUCCION",
+        "ENVIO_A_PRODUCCION",
+        "ENVIO_A_VENTA",
+        "PRESTAMO",
+        "ENVIADO_A_VENTA",
+        "DEVOLUCION_PRESTAMO",
+        "CARTA_PDF_FIRMADO_ADJUNTADO",
+        "REGRESO_STOCK",
+        "CARTA_AGREGADA_CARPETA"
+      ]
+    },
+    "Fecha": {
+      "description": "Fecha y hora registrada del movimiento."
+    },
+    "Modulo": {
+      "description": "Modulo asociado con el movimiento. Sus valores posibles todavia no estan documentados."
+    }
+  },
+  "synonyms": {
+    "movimientos": [
+      "historial",
+      "operaciones",
+      "eventos"
+    ],
+    "Reasignación": [
+      "reasignaciones",
+      "reasignaron"
+    ],
+    "CREACION": [
+      "creaciones",
+      "registros creados"
+    ],
+    "ACTUALIZACION": [
+      "actualizaciones"
+    ],
+    "PRESTAMO": [
+      "préstamos"
+    ],
+    "IMPORTACION_LINEA": [
+      "importaciones de línea"
+    ],
+    "ENVIO_A_SCRAP": [
+      "envíos a scrap"
+    ]
+  },
+  "businessRules": [
+    "COUNT(*) representa movimientos registrados.",
+    "Un equipo puede tener múltiples movimientos.",
+    "COUNT(DISTINCT Service_Tag) representa equipos distintos con movimientos.",
+    "Los filtros históricos deben utilizar la columna Fecha.",
+    "Utilizar los códigos originales de Accion.",
+    "No asumir equivalencias entre códigos similares.",
+    "Los valores conocidos de Accion no son necesariamente exhaustivos.",
+    "Si una acción solicitada es ambigua, solicitar aclaración.",
+    "No inferir el estado actual de un equipo a partir de un movimiento aislado."
+  ],
+  "limitations": [
+    "No contiene nombres de empleados.",
+    "No contiene contraseñas.",
+    "No contiene detalles completos del movimiento.",
+    "No contiene la marca ni el modelo del equipo.",
+    "No representa las existencias actuales del inventario."
+  ]
+}

@@ -26,8 +26,15 @@ export class BadgeComponent {
       Activa: 'badge-green',
       Suspendida: 'badge-red',
       Agregado: 'badge-green',
+      'Participante agregado': 'badge-green',
+      'Carta firmada agregada': 'badge-green',
+      'PDF vinculado desde carpeta': 'badge-blue',
+      'Participante retirado': 'badge-red',
+      PARTICIPANTE_AGREGADO: 'badge-green',
+      PARTICIPANTE_RETIRADO: 'badge-red',
       Editado: 'badge-yellow',
       'Dado de baja': 'badge-red',
+      'Regreso a Disponible': 'badge-green',
       Donado: 'badge-orange',
       'Envío a donación': 'badge-orange',
       'Enviado a recicladora': 'badge-orange',
@@ -42,10 +49,13 @@ export class BadgeComponent {
       Procesado2: 'badge-purple',
       'Carga masiva': 'badge-green',
       'Cambio de línea': 'badge-yellow',
+      'Firma registrada': 'badge-green',
       'Carta responsiva creada': 'badge-green',
       'Carta responsiva enviada': 'badge-blue',
       'Carta responsiva cerrada': 'badge-red ',
-      
+      'Importación de línea': 'badge-green',
+      'Préstamo': 'badge-green',
+      'Devolución de préstamo': 'badge-green',
     };
     return map[this.status] ?? 'badge-gray';
   }

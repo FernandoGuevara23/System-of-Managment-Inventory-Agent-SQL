@@ -19,22 +19,31 @@ public sealed class ReportesController(ReportesService reports, ChromiumReportPd
     [HttpGet("{kind:regex(^(scrap|donacion|produccion|ventas)$)}/resumen")]
     public async Task<IActionResult> Summary(string kind) => Ok(new {success=true,data=await reports.Summary(kind=="donacion"?"donaciones":kind)});
     [HttpGet("{kind:regex(^(scrap|donaciones|produccion|ventas)$)}/descargar")]
-    public async Task<IActionResult> Download(string kind,[FromQuery]string? ids)
+    public async Task<IActionResult> Download(string kind,[FromQuery]string? ids,[FromQuery]string? campos = null)
     {
         if(!Ids(ids,out var parsed)||parsed.Length==0) return BadRequest(new {success=false,error="Indica uno o varios id_"+ReportesService.Key(kind)});
+        string[]? fields = null;
+        if (campos != null) {
+            fields = campos.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
+            if (fields.Length == 0 || fields.Any(key => !ReportesHtml.DispositionFields.ContainsKey(key)))
+                return BadRequest(new { success = false, error = "Selecciona al menos una columna válida para el reporte." });
+        }
         var orders=await reports.Orders(kind,parsed); if(orders.Count==0) return NotFound(new {success=false,error="No se encontraron reportes de "+(kind=="donaciones"?"Donaciones":ReportesHtml.Label(kind))});
-        return await Pdf(ReportesHtml.Disposition(kind,orders),"reporte_"+kind+".pdf");
+        return await Pdf(ReportesHtml.Disposition(kind,orders,fields),"reporte_"+kind+".pdf");
     }
     [HttpGet("lineas")]
     public async Task<IActionResult> Lines() => Ok(new {success=true,data=await reports.Lines()});
     [HttpGet("lineas/suma_por_cc")]
-    public async Task<IActionResult> Centers() => Ok(new {success=true,data=ReportesService.Centers(await reports.Lines()).ToDictionary(p=>p.Key.ToString(),p=>p.Value.Total)});
+    public async Task<IActionResult> Centers() => Ok(new {success=true,data=ReportesService.CalculateLines(await reports.Lines()).Centers.ToDictionary(c=>ReportesService.CenterLabel(c.CC),c=>c.Total)});
     [HttpGet("lineas/descargar")]
     public async Task<IActionResult> LinesPdf() => await Pdf(ReportesHtml.Lines(await reports.Lines(),"detail"),"reporte_lineas.pdf");
     [HttpGet("lineas/descargar_por_cc")]
     public async Task<IActionResult> CcPdf() => await Pdf(ReportesHtml.Lines(await reports.Lines(),"cc"),"reporte_lineas_por_cc.pdf");
     [HttpGet("lineas/descargar_por_cc_hc")]
-    public async Task<IActionResult> HcPdf() => await Pdf(ReportesHtml.Lines(await reports.Lines(),"hc"),"reporte_lineas_por_cc_hc.pdf");
+    public async Task<IActionResult> HcPdf() => await Pdf(ReportesHtml.Lines(await reports.Lines(includeInactive: true),"hc"),"reporte_lineas_por_cc_hc.pdf");
+    [HttpGet("lineas/descargar_por_cc_hc_excel")]
+    public async Task<IActionResult> HcExcel() => File(ReportesLineasExcel.Create(ReportesService.CalculateLines(await reports.Lines(includeInactive: true))),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "calculo_lineas_por_cc_hc.xlsx");
     [HttpGet("equipos_por_empleado")]
     public async Task<IActionResult> Employee([FromQuery]string? payroll)
     {

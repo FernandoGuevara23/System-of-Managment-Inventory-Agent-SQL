@@ -1,7 +1,37 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { Equipo, ApiResponse, EquiposQuery, EquiposResponse, MovimientoEquipo } from '../models/equipos.model';
+import { Observable, tap } from 'rxjs';
+import { NotificacionesService } from './notificaciones.service';
+import { CAMPOS_TEXTO_EQUIPO, Equipo, ApiResponse, EquiposQuery, EquiposResponse, MovimientoEquipo } from '../models/equipos.model';
+
+export interface SeleccionTipoExcel { origen: string; tipo_id: number; }
+export interface TipoImportacionEquipo {
+  clave: string; tipo: string; categoria_excel: string; categoria_catalogo: string | null; cantidad: number; filas: number[];
+  accion: 'NUEVO' | 'EXISTENTE' | 'CONFLICTO' | 'SELECCIONADO'; detalle: string;
+  seleccion_id: number | null; tipo_destino: string | null; categoria_destino: string | null;
+}
+export interface EquipoImportacion {
+  fila: number; clave_tipo: string; service_tag: string | null; hostname: string | null;
+  categoria: string; tipo: string; payroll: number | null; payroll_excel: string | null;
+  empleado: string | null; estado: 'Asignado' | 'Disponible' | 'Inactivo' | 'Reasignado' | 'Por revisar' | 'Omitido';
+  validado: boolean; observacion: string | null; existente: boolean; payroll_no_encontrado: boolean; omitido: boolean;
+}
+export interface VistaPreviaEquipos {
+  equipos: number; nuevos_tipos: number; puede_confirmar: boolean; errores: string[]; advertencias: string[];
+  tipos: TipoImportacionEquipo[];
+  catalogo: { id: number; nombre: string; categoria: string }[];
+  detalle_equipos: EquipoImportacion[];
+}
+export interface RespuestaImportacionEquipos { success: boolean; data?: VistaPreviaEquipos; confirmado?: boolean; message?: string; error?: string; }
+
+function normalizarTextosEquipo(equipo: Equipo): Equipo {
+  const normalizado = { ...equipo };
+  for (const campo of CAMPOS_TEXTO_EQUIPO) {
+    const valor = normalizado[campo];
+    if (typeof valor === 'string') normalizado[campo] = valor.trim().toUpperCase();
+  }
+  return normalizado;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -9,7 +39,7 @@ import { Equipo, ApiResponse, EquiposQuery, EquiposResponse, MovimientoEquipo } 
 export class EquiposService {
   private apiUrl = '/api/equipos';
 
-  constructor(private http: HttpClient) { }
+  constructor(private http: HttpClient, private notificaciones: NotificacionesService) { }
 
   getEquipos(query?: EquiposQuery): Observable<EquiposResponse> {
     let params = new HttpParams();
@@ -34,17 +64,27 @@ export class EquiposService {
   }
 
   createEquipo(equipo: Equipo): Observable<ApiResponse<Equipo>> {
-    return this.http.post<ApiResponse<Equipo>>(`${this.apiUrl}/`, equipo);
+    return this.http.post<ApiResponse<Equipo>>(`${this.apiUrl}/`, normalizarTextosEquipo(equipo));
   }
 
   updateEquipo(id: string, equipo: Equipo): Observable<ApiResponse<Equipo>> {
-    return this.http.put<ApiResponse<Equipo>>(`${this.apiUrl}/${encodeURIComponent(id)}`, equipo);
+    return this.http.put<ApiResponse<Equipo>>(`${this.apiUrl}/${encodeURIComponent(id)}`, normalizarTextosEquipo(equipo));
   }
 
   reasignarEquipo(serviceTag: string, payroll: number): Observable<ApiResponse<Equipo>> {
     return this.http.put<ApiResponse<Equipo>>(`${this.apiUrl}/${encodeURIComponent(serviceTag)}/reasignar`, {
       Payroll: payroll
     });
+  }
+
+  prestarEquipo(serviceTag: string, payroll: number): Observable<ApiResponse<Equipo>> {
+    return this.http.put<ApiResponse<Equipo>>(`${this.apiUrl}/${encodeURIComponent(serviceTag)}/prestar`, { Payroll: payroll });
+  }
+
+  regresarStock(serviceTag: string, payrollTitular: number): Observable<ApiResponse<Equipo>> {
+    return this.http.put<ApiResponse<Equipo>>(`${this.apiUrl}/${encodeURIComponent(serviceTag)}/regresar-stock`, {
+      payroll_titular: payrollTitular, confirmar_cierre: true
+    }).pipe(tap(r => { if (r.success) this.notificaciones.actualizar(); }));
   }
 
   activarEquipo(serviceTag: string): Observable<ApiResponse<Equipo>> {
@@ -68,10 +108,20 @@ export class EquiposService {
   deleteEquipo(id: string): Observable<ApiResponse<void>> {
     return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/${encodeURIComponent(id)}`);
   }
-  CargarExcel(archivo: File): Observable<any> {
+  previsualizarExcel(archivo: File, resoluciones: SeleccionTipoExcel[] = [], incluirPayrollInexistente = false): Observable<RespuestaImportacionEquipos> {
     const formData = new FormData();
     formData.append('archivo', archivo);
-    return this.http.post<any>(`${this.apiUrl}/cargar-excel`, formData);
+    formData.append('resoluciones', JSON.stringify(resoluciones));
+    formData.append('incluirPayrollInexistente', String(incluirPayrollInexistente));
+    return this.http.post<RespuestaImportacionEquipos>(`${this.apiUrl}/cargar-excel/preview`, formData);
+  }
+  CargarExcel(archivo: File, resoluciones: SeleccionTipoExcel[] = [], incluirPayrollInexistente = false): Observable<RespuestaImportacionEquipos> {
+    const formData = new FormData();
+    formData.append('archivo', archivo);
+    formData.append('confirmar', 'true');
+    formData.append('resoluciones', JSON.stringify(resoluciones));
+    formData.append('incluirPayrollInexistente', String(incluirPayrollInexistente));
+    return this.http.post<RespuestaImportacionEquipos>(`${this.apiUrl}/cargar-excel`, formData);
   }
 
   descargarPlantillaExcel(): Observable<Blob> {

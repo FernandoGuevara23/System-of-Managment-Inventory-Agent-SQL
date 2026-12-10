@@ -1,0 +1,23 @@
+<dialog #ventana class="folder-dialog" aria-labelledby="folder-pdf-title" (cancel)="$event.preventDefault(); cerrar()">
+  @if (abierto) {
+    <header><div><h3 id="folder-pdf-title">Vincular PDF existente</h3></div><button class="close" type="button" aria-label="Cerrar" [disabled]="guardando" (click)="cerrar()">×</button></header>
+    <div class="body" [attr.aria-busy]="cargando || guardando">
+      <div class="context"><strong>{{ destinatario }}</strong><span>{{ equipo }}</span></div>
+      <p class="help">Al confirmar, se registrará la firma aunque no se haya enviado correo. Si ya estaba firmada, conservará su fecha. El PDF permanece en su carpeta.</p>
+      @if (archivoActual) { <p class="current">Vínculo actual: <strong>{{ archivoActual }}</strong>. Al vincular otro PDF se actualizará la referencia y se registrará el cambio.</p> }
+      <div class="search-bar"><label><span class="sr-only">Buscar PDF por nombre de archivo</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input #buscador type="search" appSearchClear maxlength="160" [value]="busqueda" (input)="buscar($event)" [disabled]="guardando" placeholder="Buscar nombre, nómina, hostname o teléfono en el archivo…" /></label><button type="button" [disabled]="guardando || cargando || resultado?.refreshing" (click)="actualizar()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5 M20 12a8 8 0 1 0-2 6"/></svg>Actualizar</button></div>
+      <div class="list-info" role="status"><span>{{ resultado?.total ?? 0 }} archivos</span>@if (cargando || resultado?.refreshing) { <span>Actualizando listado…</span> } @else if (resultado?.updatedAt) { <span>Actualizado {{ resultado?.updatedAt | date:'HH:mm' }}</span> }</div>
+      @if (error || resultado?.error) { <p class="error" role="alert">{{ error || resultado?.error }}</p> }
+      <div class="table-wrap"><table><thead><tr><th scope="col">Archivo PDF</th><th scope="col">Modificado</th><th scope="col">Tamaño</th><th scope="col"><span class="sr-only">Vista previa</span></th></tr></thead><tbody>
+        @for (file of resultado?.items ?? []; track file.id) {
+          <tr [class.selected]="seleccionado?.id === file.id"><td><button class="file-select" type="button" [attr.aria-pressed]="seleccionado?.id === file.id" [disabled]="guardando" (click)="seleccionar(file)"><span class="selection-mark" aria-hidden="true">{{ seleccionado?.id === file.id ? '✓' : '' }}</span><span>{{ file.name }}</span></button></td><td>{{ file.modifiedAt | date:'dd/MM/yyyy' }}</td><td>{{ tamano(file.size) }}</td><td><button class="preview" type="button" [disabled]="guardando" (click)="ver(file)">Ver PDF ↗</button></td></tr>
+        } @empty { <tr><td colspan="4" class="empty">{{ cargando || resultado?.refreshing ? 'Preparando la lista de archivos…' : 'No hay PDF que coincidan con la búsqueda.' }}</td></tr> }
+      </tbody></table></div>
+      <nav class="pagination" aria-label="Páginas de archivos"><button type="button" [disabled]="guardando || cargando || pagina === 1" (click)="cambiarPagina(-1)">Anterior</button><span>{{ pagina }} / {{ paginas }}</span><button type="button" [disabled]="guardando || cargando || pagina === paginas" (click)="cambiarPagina(1)">Siguiente</button></nav>
+    </div>
+    <footer>
+      @if (seleccionado) { <div class="selection-summary"><span>PDF seleccionado</span><strong>{{ seleccionado.name }}</strong></div> }
+      <div class="footer-actions"><span>{{ guardando ? 'Registrando firma…' : 'Se conserva el archivo en la carpeta original.' }}</span><button type="button" [disabled]="guardando" (click)="cerrar()">Cancelar</button><button class="primary" type="button" [disabled]="guardando || !seleccionado" (click)="guardar()">{{ guardando ? 'Vinculando…' : 'Vincular PDF' }}</button></div>
+    </footer>
+  }
+</dialog>

@@ -1,6 +1,7 @@
+import { NotificacionesService } from './notificaciones.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { Injectable, signal } from '@angular/core';
+import { map, Observable, tap } from 'rxjs';
 import {
   ApiResponse,
   CartaResponsiva,
@@ -12,16 +13,93 @@ import { Empleado, EquipoAsignado } from '../models/empleados.model';
 import { Equipo } from '../models/equipos.model';
 import { DialogService } from '../shared/services/dialog.service';
 
+export interface RevisionFirmasArchivo {
+  enabled: boolean; running: boolean; checkedAt: string | null; message: string; signed: number; issues: string[]; added: string[];
+}
+export interface CarpetaFirmasArchivo {
+  folder: string; enabled: boolean; maxFileBytes: number;
+}
+export interface DestinoFirmaArchivo { relativePath: string; name: string; }
+export interface OpcionesDestinoFirmaArchivo {
+  root: string; current: string; parent: string | null; enabled: boolean; maxFileBytes: number; folders: DestinoFirmaArchivo[];
+}
+export interface FolderConnection {
+  connected: boolean; folder: string; message: string;
+}
+export interface PdfCarpeta {
+  id: string; name: string; size: number; modifiedAt: string;
+}
+export interface PaginaPdfCarpeta {
+  items: PdfCarpeta[]; total: number; page: number; pageSize: number;
+  updatedAt: string | null; refreshing: boolean; error: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class CartaResponsivaService {
   private readonly apiUrl = '/api/cartas';
+  private readonly compartidosActualizados = signal<Record<number, PersonaCarta[]>>({});
+  private readonly retirosConocidos = signal<Record<number, string[]>>({});
 
   constructor(
     private readonly http: HttpClient,
-    private readonly dialogs: DialogService
+    private readonly dialogs: DialogService,
+    private readonly notificaciones: NotificacionesService
   ) {}
+
+  private actualizarNotificaciones<T>(request: Observable<T>): Observable<T> {
+
+    return request.pipe(tap({
+      next: () => this.notificaciones.actualizar(),
+      error: () => this.notificaciones.actualizar()
+    }));
+  }
+
+  private recordarCompartidos(cartas: CartaResponsiva[] | undefined): void {
+    if (!cartas?.length) return;
+    this.compartidosActualizados.update(current => {
+      const next = { ...current };
+      for (const carta of cartas) {
+        if (carta.co_responsables_activos) next[carta.id] = carta.co_responsables_activos;
+      }
+      return next;
+    });
+  }
+
+  estadoFirmasArchivo(): Observable<ApiResponse<RevisionFirmasArchivo>> {
+    return this.http.get<ApiResponse<RevisionFirmasArchivo>>(`${this.apiUrl}/firmas-archivo/estado`);
+  }
+  carpetaFirmasArchivo(): Observable<ApiResponse<CarpetaFirmasArchivo>> {
+    return this.http.get<ApiResponse<CarpetaFirmasArchivo>>(`${this.apiUrl}/firmas-archivo/carpeta`);
+  }
+  destinosFirmaArchivo(relativePath = ''): Observable<ApiResponse<OpcionesDestinoFirmaArchivo>> {
+    const params = relativePath ? new HttpParams().set('folder', relativePath) : new HttpParams();
+    return this.http.get<ApiResponse<OpcionesDestinoFirmaArchivo>>(`${this.apiUrl}/firmas-archivo/destinos`, { params });
+  }
+  probarConexionCarpeta(): Observable<ApiResponse<FolderConnection>> {
+    return this.http.post<ApiResponse<FolderConnection>>(`${this.apiUrl}/firmas-archivo/probar-conexion`, {});
+  }
+  buscarPdfCarpeta(q: string, page: number, refresh = false): Observable<ApiResponse<PaginaPdfCarpeta>> {
+    return this.http.get<ApiResponse<PaginaPdfCarpeta>>(`${this.apiUrl}/archivos-carpeta`, { params: { q, page, refresh } });
+  }
+  urlPdfCarpeta(id: string): string { return `${this.apiUrl}/archivos-carpeta/${encodeURIComponent(id)}/pdf`; }
+  vincularPdfCarpeta(cartaId: number, archivoId: string, payroll?: string, ciclo = 1, vinculoAnterior = ''): Observable<ApiResponse<CartaResponsiva>> {
+    const target = payroll === undefined ? `${this.apiUrl}/${cartaId}` : `${this.apiUrl}/${cartaId}/participantes/${encodeURIComponent(payroll)}`;
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${target}/pdf-vinculado`, { archivoId, ciclo, vinculoAnterior }));
+  }
+  subirFirmaArchivo(archivo: File, cartaId?: number, payroll?: string, destino?: string): Observable<ApiResponse<{ nombre: string; revision?: RevisionFirmasArchivo; carta?: CartaResponsiva }>> {
+    const form = new FormData();
+    form.append('archivo', archivo, archivo.name);
+    const url = cartaId === undefined ? `${this.apiUrl}/firmas-archivo/subir` : `${this.apiUrl}/firmas-archivo/${cartaId}/subir`;
+    if (cartaId === undefined) form.append('confirmar', 'true');
+    if (payroll !== undefined) form.append('payroll', payroll);
+    if (cartaId !== undefined) form.append('destino', destino ?? '');
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<{ nombre: string; revision?: RevisionFirmasArchivo; carta?: CartaResponsiva }>>(url, form));
+  }
+  verificarFirmasArchivo(incluirExistentes = false): Observable<ApiResponse<RevisionFirmasArchivo>> {
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<RevisionFirmasArchivo>>(`${this.apiUrl}/firmas-archivo/verificar`, { incluir_existentes: incluirExistentes, confirmar_existentes: incluirExistentes }));
+  }
 
   construirPayload(
     equipo: Equipo | EquipoAsignado,
@@ -84,14 +162,14 @@ export class CartaResponsivaService {
     if (filtros.page !== undefined) params = params.set('page', String(filtros.page));
     if (filtros.page_size !== undefined) params = params.set('page_size', String(filtros.page_size));
 
-    return this.http.get<ApiResponse<CartaResponsiva[]>>(this.apiUrl, { params });
+    return this.http.get<ApiResponse<CartaResponsiva[]>>(this.apiUrl, { params }).pipe(tap(r => { if (r.success) this.recordarCompartidos(r.data); }));
   }
 
   resumenEquipos(payroll?: number | string, serviceTag?: string): Observable<ApiResponse<CartaResponsiva[]>> {
     let params = new HttpParams();
     if (payroll !== undefined) params = params.set('payroll', String(payroll));
     if (serviceTag) params = params.set('service_tag', serviceTag);
-    return this.http.get<ApiResponse<CartaResponsiva[]>>(`${this.apiUrl}/resumen-equipos`, { params });
+    return this.http.get<ApiResponse<CartaResponsiva[]>>(`${this.apiUrl}/resumen-equipos`, { params }).pipe(tap(r => { if (r.success) this.recordarCompartidos(r.data); }));
   }
 
   buscarCartaActiva(serviceTag: string): Observable<ApiResponse<CartaResponsiva | null>> {
@@ -202,28 +280,73 @@ export class CartaResponsivaService {
         nombre: carta.nombre_secundario ?? null
       }];
     }
-    return coResponsables;
+    const snapshotRetirados = (datos?.['participantes_retirados'] as { payroll?: unknown }[] | undefined) ?? [];
+    const participantes = carta.participantes ?? (datos?.['participantes'] as { payroll?: unknown; estado?: string; fecha_retiro?: string }[] | undefined) ?? [];
+    const retirados = new Set([
+      ...(this.retirosConocidos()[carta.id] ?? []),
+      ...snapshotRetirados.map(p => String(p.payroll)),
+      ...participantes.filter(p => p.estado === 'RETIRADO' || !!p.fecha_retiro).map(p => String(p.payroll))
+    ]);
+    const actuales = this.compartidosActualizados()[carta.id] ?? carta.co_responsables_activos ?? coResponsables;
+    return actuales.filter(p => !retirados.has(String(p.payroll)));
   }
 
   enviar(payload: Partial<CartaResponsiva> & Record<string, unknown>): Observable<ApiResponse<CartaResponsiva>> {
-    return this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/enviar`, payload);
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/enviar`, payload));
   }
 
   generar(payload: Partial<CartaResponsiva> & Record<string, unknown>): Observable<ApiResponse<CartaResponsiva>> {
-    return this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/generar`, payload);
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/generar`, payload));
   }
 
   enviarCarta(id: number, confirmarReenvio = false): Observable<ApiResponse<CartaResponsiva>> {
-    return this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/enviar`, {
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/enviar`, {
       confirmar_reenvio: confirmarReenvio
-    });
+    }));
+  }
+
+  cerrarCarta(id: number): Observable<ApiResponse<CartaResponsiva>> {
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/cerrar`, {}));
   }
 
   marcarFirmada(id: number): Observable<ApiResponse<CartaResponsiva>> {
-    return this.http.patch<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/marcar-firmada`, {});
+    return this.actualizarNotificaciones(this.http.patch<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/marcar-firmada`, {}));
   }
 
-  verPdf(id: number): void {
+  detalleParticipantes(id: number): Observable<ApiResponse<CartaResponsiva>> {
+    return this.http.get<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes`).pipe(tap(r => { if (r.success && r.data) this.recordarCompartidos([r.data]); }));
+  }
+
+  enviarParticipante(id: number, payroll: string, confirmar = false): Observable<ApiResponse<CartaResponsiva>> {
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes/${encodeURIComponent(payroll)}/enviar`, { confirmar_reenvio: confirmar }));
+  }
+
+  enviarPendientes(id: number): Observable<ApiResponse<CartaResponsiva> & { resultados?: { payroll: string; success: boolean; error?: string }[] }> {
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva> & { resultados?: { payroll: string; success: boolean; error?: string }[] }>(`${this.apiUrl}/${id}/enviar-pendientes`, {}));
+  }
+
+  agregarParticipante(id: number, payroll: number): Observable<ApiResponse<CartaResponsiva>> {
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes/${payroll}`, {}).pipe(tap(r => {
+      if (r.success && r.data) this.retirosConocidos.update(current => ({ ...current, [id]: (current[id] ?? []).filter(p => p !== String(payroll)) }));
+      if (r.success && r.data) this.compartidosActualizados.update(current => ({
+        ...current, [id]: r.data!.co_responsables_activos ?? []
+      }));
+    })));
+  }
+
+  retirarParticipante(id: number, payroll: string, motivo: string): Observable<ApiResponse<CartaResponsiva>> {
+    return this.actualizarNotificaciones(this.http.patch<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes/${encodeURIComponent(payroll)}/retirar`, { motivo }).pipe(tap(r => {
+      if (r.success && r.data) this.retirosConocidos.update(current => ({
+        ...current, [id]: [...new Set([...(current[id] ?? []), payroll])]
+      }));
+    })));
+  }
+
+  firmarParticipante(id: number, payroll: string): Observable<ApiResponse<CartaResponsiva>> {
+    return this.actualizarNotificaciones(this.http.patch<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes/${encodeURIComponent(payroll)}/marcar-firmada`, {}));
+  }
+
+  verPdf(id: number, payroll?: string, historico = false, ciclo?: number, filename?: string | null): void {
     const ventana = window.open('', '_blank');
     if (!ventana) {
       void this.dialogs.alert(
@@ -234,16 +357,14 @@ export class CartaResponsivaService {
       return;
     }
 
-    const url = `${this.apiUrl}/${id}/pdf`;
-    this.http.get(url, { responseType: 'blob' }).subscribe({
-      next: (blob) => {
-        const pdfUrl = URL.createObjectURL(blob);
-        ventana.location.href = pdfUrl;
-      },
-      error: () => {
-        ventana.close();
-        void this.dialogs.alert('No se pudo cargar la carta PDF.', 'Error al cargar el PDF', 'error');
-      }
-    });
+    const pdfPath = payroll === undefined ? `${this.apiUrl}/${id}/pdf` : `${this.apiUrl}/${id}/participantes/${encodeURIComponent(payroll)}/pdf`;
+    const filenamePath = filename?.trim() ? `/${encodeURIComponent(filename.trim())}` : '';
+    const url = pdfPath + filenamePath;
+    // Cookie authentication is same-origin. A blob URL discards Content-Disposition.
+    ventana.opener = null;
+    const query = new URLSearchParams();
+    if (historico) query.set('historico', 'true');
+    if (ciclo !== undefined) query.set('ciclo', String(ciclo));
+    ventana.location.replace(url + (query.size ? '?' + query.toString() : ''));
   }
 }

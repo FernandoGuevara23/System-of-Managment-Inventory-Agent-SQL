@@ -1,14 +1,14 @@
 <aside class="sidebar" [class.collapsed]="collapsed">
   <div class="sidebar-header">
     <div class="brand" *ngIf="!collapsed">
-      <span type="button" (click)="go('dashboard')" class="brand-icon"><ng-icon name="aspectsHome" size="1em" color="Azure"></ng-icon></span>
+      <button type="button" (click)="go('dashboard')" class="brand-icon" aria-label="Ir al inicio"><ng-icon name="aspectsHome" size="1em" color="Azure" aria-hidden="true"></ng-icon></button>
       <div>
         <p class="brand-name" >Inventario IT</p>
         <p class="brand-sub">Marquardt</p>
       </div>
     </div>
-    <span class="brand-icon-only" (click)="go('dashboard')" *ngIf="collapsed"><ng-icon name="aspectsHome" size="1em" color="Azure"></ng-icon></span>
-    <button class="collapse-btn" (click)="toggleCollapse.emit()" [title]="collapsed ? 'Expandir' : 'Colapsar'">
+    <button type="button" class="brand-icon-only" (click)="go('dashboard')" *ngIf="collapsed" aria-label="Ir al inicio"><ng-icon name="aspectsHome" size="1em" color="Azure" aria-hidden="true"></ng-icon></button>
+    <button type="button" class="collapse-btn" (click)="toggleCollapse.emit()" [title]="collapsed ? 'Expandir' : 'Colapsar'" [attr.aria-label]="collapsed ? 'Expandir navegación' : 'Colapsar navegación'" [attr.aria-expanded]="!collapsed">
   
   @if (collapsed) {
     <ng-icon name="remixArrowRightLine" size="1.25em" color="Azure"></ng-icon>
@@ -25,6 +25,8 @@
     type="button"
     class="nav-item"
     [class.active]="active === item.id"
+    [attr.aria-label]="item.label"
+    [attr.aria-current]="active === item.id ? 'page' : null"
     (click)="go(item.id)"
     [title]="item.label"
   >

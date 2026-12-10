@@ -1,8 +1,10 @@
+import { DashboardAccesosComponent } from '../../../../shared/components/dashboard-accesos/dashboard-accesos.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
-import { timeout } from 'rxjs';
+import { Subscription, timeout } from 'rxjs';
 import { MovimientoEquipo } from '../../../../models/equipos.model';
 import { Usuario } from '../../../../models/usuario.model';
 import { DashboardResumen, DashboardService } from '../../../../services/dashboard.service';
@@ -22,12 +24,14 @@ const remixRecycleLine = lucideRecycle;
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, NgIconComponent],
+  imports: [DashboardAccesosComponent, CommonModule, RouterLink, NgIconComponent],
   viewProviders: [provideIcons({ remixGroupFill, phosphorDevicesLight, remixRecycleLine, phosphorGiftDuotone, phosphorPhoneCallBold, lucideMailPlus, lucideHistory, lucideShoppingBag, aspectsDashboard })],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css'],
 })
 export class DashboardComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  private cargaResumen?: Subscription;
   usuario: Usuario | null = null;
   resumen: DashboardResumen = {
     empleados: { total: 0, activos: 0 },
@@ -51,7 +55,7 @@ export class DashboardComponent implements OnInit {
     private readonly dashboardService: DashboardService,
     private readonly router: Router,
     private readonly changeDetectorRef: ChangeDetectorRef,
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.usuario = this.usuarioService.obtenerUsuarioActual();
@@ -61,7 +65,14 @@ export class DashboardComponent implements OnInit {
       return;
     }
 
-    this.dashboardService.obtenerResumen().pipe(timeout(8000)).subscribe({
+    this.cargarResumen();
+  }
+
+  cargarResumen(): void {
+    this.cargaResumen?.unsubscribe();
+    this.error = null;
+    this.cargandoMovimientos = true;
+    this.cargaResumen = this.dashboardService.obtenerResumen().pipe(timeout(8000), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (respuesta) => {
         this.cargandoMovimientos = false;
         if (!respuesta.success || !respuesta.data) {
@@ -90,6 +101,7 @@ export class DashboardComponent implements OnInit {
     }
     return `No se pudieron cargar ${recurso} (${error.status}).`;
   }
+
 
   get empleadosActivos(): number {
     return this.resumen.empleados.activos;
@@ -120,13 +132,23 @@ export class DashboardComponent implements OnInit {
   }
 
   movimientoEtiqueta(movimiento: MovimientoEquipo): string {
+    const accion = movimiento.Accion.toUpperCase();
+    if (accion === 'ACTUALIZACION') {
+      const detalle = movimiento.Detalle.toLocaleLowerCase();
+      if (detalle.startsWith('empleado modificado:')) return 'Empleado actualizado';
+      if (detalle.startsWith('línea modificada')) return 'Línea actualizada';
+      if (detalle.startsWith('equipo modificado:')) return 'Equipo actualizado';
+      return 'Registro actualizado';
+    }
     const acciones: Record<string, string> = {
       ASIGNACION: 'Equipo asignado',
       REASIGNACION: 'Equipo reasignado',
       LIBERACION: 'Equipo liberado',
+      ACTUALIZACION: 'Editado',
       CREACION: 'Equipo agregado',
-      ACTUALIZACION: 'Equipo actualizado',
+      ACTUALIZACION_LINEA: 'Línea actualizada',
       CARTA_ENVIADA: 'Carta responsiva enviada',
+      CARTA_PDF_VINCULADO: 'PDF vinculado desde carpeta',
       CARTA_CREADA: 'Carta responsiva creada',
       DONACION: 'Equipo donado',
       CARTA_CERRADA: 'Carta responsiva cerrada',
@@ -140,8 +162,17 @@ export class DashboardComponent implements OnInit {
       ENVIADO_A_RECICLADORA: 'Enviado a recicladora',
       CANCELACION: 'Cancelación de acción',
       PROCESADO: 'Procesado',
+      PARTICIPANTE_AGREGADO: 'Participante agregado',
+      PARTICIPANTE_RETIRADO: 'Participante retirado',
+      REGRESO_STOCK: 'Regreso a Inventario',
+      IMPORTACION_LINEA: 'Importación de línea',
+      PRESTAMO: 'Préstamo',
+      DEVOLUCION_PRESTAMO: 'Devolución de préstamo',
+      CARGA_MASIVA: 'Carga masiva',
+
+
     };
-    return acciones[movimiento.Accion.toUpperCase()] ?? movimiento.Accion;
+    return acciones[accion] ?? movimiento.Accion;
   }
 
   get ultimosMovimientos(): MovimientoEquipo[] {
@@ -163,5 +194,6 @@ export class DashboardComponent implements OnInit {
         this.changeDetectorRef.markForCheck();
       }
     });
+
   }
 }

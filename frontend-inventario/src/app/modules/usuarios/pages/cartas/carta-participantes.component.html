@@ -1,0 +1,181 @@
+<section class="delivery" aria-label="Cartas por participante" [attr.aria-busy]="procesando">
+  <header class="delivery-heading">
+    <div class="equipment-heading"><span class="equipment-icon"><ng-icon name="fluentDocumentPdf" size="1.6rem" aria-hidden="true" /></span><div><h3>{{ carta.hostname || carta.datos_json?.['numero_telefono'] }}</h3><p>Service Tag: {{ carta.service_tag }}</p></div></div>
+    <div class="delivery-header-actions">
+      <button class="primary" type="button" [disabled]="procesando || cerrada || agregandoEmpleado || cargandoEmpleados" (click)="abrirAgregar()">+ Agregar empleado</button>
+      @if (!cerrada) { <button type="button" class="retire-button" [disabled]="procesando" (click)="cerrarCarta()">Cerrar carta</button> }
+      <button class="archive-button" type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, true)"><ng-icon name="fluentDocumentPdf" size="1.1rem" aria-hidden="true" />Carta Principal</button>
+      @if (carta.seguimiento_individual && carta.pdf_vinculado) { <a class="archive-button" [href]="'/api/cartas/' + carta.id + '/pdf-vinculado'" target="_blank" rel="noopener">PDF vinculado original ↗</a> }
+
+    </div>
+  </header>
+  <dialog #employeeDialog class="employee-dialog" aria-labelledby="agregar-empleado-title" (cancel)="$event.preventDefault(); cancelarAgregar()">
+  @if (agregandoEmpleado) {
+    <section class="employee-picker" aria-labelledby="agregar-empleado-title">
+      <div class="picker-heading"><h4 id="agregar-empleado-title">Agregar empleado</h4><button type="button" aria-label="Cerrar selector de empleados" (click)="cancelarAgregar()">✕</button></div>
+     
+      @if (!carta.seguimiento_individual) { <p class="notice">Esta entrega pasará a gestionarse por persona. Se conservará el estado anterior de sus participantes y el PDF original.</p> }
+      <label for="buscar-empleado-carta">Buscar por nombre, nómina, usuario o departamento</label>
+      <input id="buscar-empleado-carta" type="search" appSearchClear autofocus autocomplete="off" [(ngModel)]="busquedaEmpleado" placeholder="Escribe para buscar un empleado…" />
+      @if (cargandoEmpleados) { <p role="status">Cargando empleados…</p> }
+      @else if (errorEmpleados) { <p class="error" role="alert">{{ errorEmpleados }}</p> }
+      @else {
+        <div class="employee-options" role="group" aria-label="Empleados disponibles">
+          @for (empleado of candidatos; track empleado.Payroll) {
+            <button type="button" class="employee-option" [class.chosen]="empleadoSeleccionado?.Payroll === empleado.Payroll" [attr.aria-pressed]="empleadoSeleccionado?.Payroll === empleado.Payroll" (click)="empleadoSeleccionado = empleado">
+              <span class="employee-photo" aria-hidden="true">
+                @if (empleado.Foto_URL && !fotosNoDisponibles.has(empleado.Payroll)) {
+                  <img [src]="obtenerUrlFotoEmpleado(empleado.Foto_URL)" alt="" (error)="marcarFotoNoDisponible(empleado.Payroll)">
+                } @else {
+                  <span class="employee-photo-initials">{{ empleado.Full_Name.slice(0, 2).toUpperCase() }}</span>
+                }
+                <span class="employee-choice" [class.selected]="empleadoSeleccionado?.Payroll === empleado.Payroll">{{ empleadoSeleccionado?.Payroll === empleado.Payroll ? '✓' : '+' }}</span>
+              </span>
+              <span><strong>{{ empleado.Full_Name }}</strong><small>Nómina {{ empleado.Payroll }} · {{ empleado.User_Name || 'Sin usuario' }} · {{ empleado.Departament || 'Sin departamento' }}</small></span>
+            </button>
+          } @empty { <p class="muted-note">No hay empleados disponibles con esa búsqueda.</p> }
+        </div>
+      
+      }
+      @if (empleadoSeleccionado) { <p class="employee-selection" role="status">Seleccionado: <strong>{{ empleadoSeleccionado.Full_Name }}</strong> · Nómina {{ empleadoSeleccionado.Payroll }}</p> }
+      <div class="tools picker-footer">
+        <button type="button" (click)="cancelarAgregar()" [disabled]="procesando">Cancelar</button>
+        <button type="button" class="primary" (click)="aceptarEmpleado()" [disabled]="procesando || cargandoEmpleados || !!errorEmpleados || !empleadoSeleccionado">Aceptar y agregar</button>
+      </div>
+    </section>
+  }
+  </dialog>
+  @if (mensaje) {
+    <app-alert type="success" [title]="tituloMensaje" [message]="mensaje" (dismissed)="cerrarMensaje()" />
+  }
+  @if (error) {
+    <app-alert type="error" [title]="tituloError" [message]="error" (dismissed)="error = ''" />
+  }
+  @if (!carta.seguimiento_individual && carta.tipo_carta !== 'COMPARTIDA') {
+    <section class="group-document-actions">
+      <h4>Carta individual</h4>
+      <div class="recipient-emails">
+        @for (persona of carta.destinatarios_correo ?? []; track persona.payroll) {
+        <p>
+          <strong>{{ persona.nombre }}</strong><br />Correo: {{ persona.correo_actual || 'Sin correo registrado' }}<br />
+          <br />Nombre de la carta: {{ carta.pdf_vinculado?.nombre || persona.nombre_archivo || 'No se encontro el nombre' }}<br />
+
+
+
+          @if (persona.empleado_activo === false) { <br />Empleado inactivo o no disponible: envío bloqueado. }
+        </p>
+        }
+      </div>
+      <div class="tools">
+        <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, cerrada && !carta.pdf_firmado_disponible && !carta.pdf_vinculado, undefined, carta.pdf_vinculado?.nombre)">{{ carta.pdf_vinculado ? 'Ver PDF vinculado' : carta.pdf_firmado_disponible ? 'PDF firmado' : cerrada ? 'Ver PDF histórico' : 'PDF vigente' }}</button>
+        @if (!cerrada) { <button type="button" [disabled]="procesando" (click)="buscarPdf()">{{ carta.pdf_vinculado || carta.pdf_firmado_disponible ? 'Cambiar vínculo PDF' : 'Buscar PDF en carpeta' }}</button> }
+        @if (!carta.pdf_firmado_disponible && !carta.pdf_vinculado) {
+          <app-subir-carta-firmada #cargaFirmaIndividual [disabled]="!puedeSubirFirmaGrupal()" [cartaId]="carta.id" [payroll]="carta.seguimiento_individual ? carta.payroll_titular : undefined" [contexto]="carta.nombre_titular + ' · Nómina ' + carta.payroll_titular" (guardado)="firmaSubida($event)" />
+          <button class="signed-upload-button" type="button" [disabled]="!puedeSubirFirmaGrupal()" [attr.title]="puedeSubirFirmaGrupal() ? 'Agregar PDF firmado' : 'Disponible después de enviar el correo'" (click)="cargaFirmaIndividual.abrir()">Agregar carta firmada</button>
+        }
+        <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA'" (click)="enviarGrupal()">{{ carta.estado === 'ENVIADO' ? 'Reenviar correo' : 'Enviar correo' }}</button>
+        <!-- <button class="primary" type="button" [disabled]="procesando || carta.estado !== 'ENVIADO'" (click)="firmarGrupal()">Registrar firma</button> -->
+      </div>
+        <p class="action-explanation">{{ cerrada ? 'Carta cancelada: solo consulta histórica.' : carta.estado === 'FIRMADA' ? 'Firma registrada: no se permiten nuevos envíos ni firmas.' : carta.estado === 'SIN_ENVIAR' ? 'Envía la carta para registrar la firma.' : 'Puedes reenviar o registrar la firma recibida.' }}</p>
+      </section>
+    }
+    @if (carta.tipo_carta === 'COMPARTIDA' || carta.seguimiento_individual || (carta.participantes?.length ?? 0) > 0) {
+    <div class="delivery-metrics" aria-label="Resumen de la entrega">
+      <div><span>Empleados</span><strong>{{ personas.length }}</strong></div>
+      <div><span>Cartas enviadas</span><strong>{{ enviadas }}<small> / {{ personas.length }}</small></strong></div>
+      <div class="metric-signed"><span>Firmas recibidas</span><strong>{{ firmadas }}<small> / {{ personas.length }}</small></strong></div>
+    </div>
+    <div class="progress-heading"><span>Avance de firmas</span><strong>{{ firmadas }} de {{ personas.length }} completadas</strong></div>
+    <progress [value]="firmadas" [max]="personas.length || 1" aria-label="Progreso de firmas"></progress>
+    @if (cerrada) { <p class="notice">Entrega cancelada. Puedes consultar los documentos y el historial de cada persona.</p> }
+    @if (procesando) { <p role="status" class="notice">{{ accionActual }}</p> }
+    <div class="participants-heading">
+      <div><h4>Cartas por empleados</h4></div>
+      @if (!carta.seguimiento_individual && carta.tipo_carta === 'COMPARTIDA') {
+        <div class="tools">
+          <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, cerrada && !carta.pdf_firmado_disponible && !carta.pdf_vinculado, undefined, carta.pdf_vinculado?.nombre)">{{ carta.pdf_firmado_disponible ? 'PDF firmado' : carta.pdf_vinculado ? 'Ver PDF vinculado' : cerrada ? 'Ver PDF histórico' : 'Ver carta' }}</button>
+          @if (!carta.pdf_firmado_disponible) { <button type="button" [disabled]="procesando" (click)="buscarPdf()">{{ carta.pdf_vinculado ? 'Cambiar vínculo PDF' : 'Buscar PDF en carpeta' }}</button> }
+          <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA'" (click)="enviarGrupal()"><ng-icon name="simpleMinutemailer" size="1.15rem" aria-hidden="true" />{{ carta.estado === 'ENVIADO' ? 'Reenviar carta grupal' : 'Enviar carta grupal' }}</button>
+        </div>
+      }
+      @if (carta.seguimiento_individual) {
+       <button class="primary" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA' || !pendientes" (click)="enviarPendientes()"><ng-icon name="simpleMinutemailer" size="1.15rem" aria-hidden="true" />Enviar pendientes <span class="button-count">{{ pendientes }}</span></button>
+      }
+    </div>
+    @if (!carta.seguimiento_individual) {  }
+    @if (carta.seguimiento_individual && !pendientes && !cerrada) { }
+    <nav class="participant-tabs" aria-label="Participantes actuales y anteriores">
+      <button type="button" [class.selected]="!mostrarAnteriores" [attr.aria-pressed]="!mostrarAnteriores" (click)="mostrarAnteriores = false">Participantes activos ({{ personas.length }})</button>
+      <button type="button" [class.selected]="mostrarAnteriores" [attr.aria-pressed]="mostrarAnteriores" (click)="mostrarAnteriores = true">Participantes anteriores ({{ anteriores.length }})</button>
+    </nav>
+    @if (mostrarAnteriores && !anteriores.length) { <p class="history-empty">No hay participantes retirados en esta entrega.</p> }
+    <div class="people">
+      @for (persona of personasVisibles; track clavePersona(persona)) {
+        <article class="person-card" [class.archived-participant]="esRetirado(persona) || !!persona.cicloArchivado">
+          <div class="person-main">
+            <span class="avatar" [class.avatar-owner]="persona.rol === 'TITULAR'" aria-hidden="true">
+              @if (persona.Foto_URL && !fotosNoDisponibles.has(+persona.payroll)) {
+                <img [src]="obtenerUrlFotoEmpleado(persona.Foto_URL)" alt="" (error)="marcarFotoNoDisponible(+persona.payroll)">
+              } @else {
+                {{ iniciales(persona.nombre) }}
+              }
+            </span>
+            <div class="person-identity"><h4>{{ persona.nombre }}</h4><div class="person-meta"><span class="role" [class.role-owner]="persona.rol === 'TITULAR'">{{ persona.rol === 'TITULAR' ? 'Titular' : 'Compartido' }}</span><span>Número de Nomina: {{ persona.payroll }}</span></div><p class="person-email">Correo actual: {{ persona.correo_actual || 'Sin correo registrado' }}</p>
+             
+              @if (persona.empleado_activo === false) { <p class="person-email">Empleado inactivo o no disponible: envío bloqueado.</p> }</div>
+            <span class="badge" [class.signed]="persona.estado === 'FIRMADA'" [class.sent]="persona.estado === 'ENVIADO'" [class.failed]="persona.estado === 'ERROR_ENVIO' || persona.estado === 'ENVIANDO'">{{ estado(persona) }}</span>
+          </div>
+          @if (persona.cicloArchivado) { <p class="person-action-explanation">Participación anterior {{ persona.cicloArchivado }} · Solo consulta</p> }
+          @if (persona.pdf_firmado_disponible) { <p class="person-action-explanation">Documento firmado recibido. Se conserva tal como fue incorporado.</p> }
+        @else if (persona.pdf_vinculado) { <p class="person-action-explanation">PDF vinculado: {{ persona.pdf_vinculado.nombre }} · Guardado en la carpeta original.</p> }
+        @else if ((persona.estado_individual ?? persona.estado) === 'FIRMADA') { <p class="person-action-explanation">{{ persona.pdf_vinculado ? 'PDF firmado vinculado; los envíos están bloqueados.' : 'Firma registrada; falta incorporar el PDF firmado mediante Verificar firmas.' }}</p> }
+        @if (persona.nombre_archivo) { <p class="document-filename"><ng-icon name="fluentDocumentPdf" size="1.1rem" aria-hidden="true" />{{ persona.nombre_archivo }}</p> }
+          <div class="dates"><div><span>Último envío</span><strong>{{ persona.fecha_envio ? (persona.fecha_envio | date:'dd/MM/yyyy · HH:mm') : 'Pendiente' }}</strong></div><div><span>Firma recibida</span><strong>{{ persona.fecha_firma ? (persona.fecha_firma | date:'dd/MM/yyyy · HH:mm') : 'Pendiente' }}</strong></div></div>
+          @if (esRetirado(persona)) {
+            <div class="retirement-note"><strong>Retirado el {{ persona.fecha_retiro | date:'dd/MM/yyyy · HH:mm' }} por {{ persona.retirado_por || 'Sistema' }}</strong><p>{{ persona.motivo_retiro }}</p></div>
+          }
+          @if (persona.ultimo_error && !esRetirado(persona)) { <p class="error person-error">{{ persona.ultimo_error }}</p> }
+          <div class="person-actions">
+            <button class="history-button" type="button" [attr.aria-expanded]="historialAbierto === clavePersona(persona)" [attr.aria-controls]="'historial-persona-' + carta.id + '-' + clavePersona(persona)" (click)="alternarHistorial(persona)">{{ historialAbierto === clavePersona(persona) ? 'Ocultar historial' : 'Ver historial' }} <span class="history-count">{{ persona.historial?.length || 0 }}</span><span aria-hidden="true">{{ historialAbierto === clavePersona(persona) ? '−' : '+' }}</span></button>
+            <div class="tools participant-tools">
+              @if (persona.cicloArchivado) {
+                <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, persona.payroll, false, persona.cicloArchivado, persona.pdf_vinculado?.nombre || persona.nombre_archivo)">Ver PDF anterior</button>
+              } @else {
+              @if (carta.seguimiento_individual) {
+               <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, persona.payroll, (esRetirado(persona) || cerrada) && !persona.pdf_firmado_disponible && !persona.pdf_vinculado, undefined, persona.pdf_vinculado?.nombre || persona.nombre_archivo)">{{ persona.pdf_vinculado ? 'Ver PDF vinculado' : persona.pdf_firmado_disponible ? 'PDF firmado' : (esRetirado(persona) || cerrada) ? 'Ver PDF histórico' : 'Ver carta' }}</button>
+               @if (!esRetirado(persona) && !cerrada) { <button type="button" [disabled]="procesando || persona.estado === 'ENVIANDO'" (click)="buscarPdf(persona)">{{ persona.pdf_firmado_disponible || persona.pdf_vinculado ? 'Cambiar vínculo PDF' : 'Buscar PDF en carpeta' }}</button> }
+              <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA' || esRetirado(persona) || persona.estado === 'FIRMADA'" (click)="enviar(persona)">{{ persona.estado === 'ENVIADO' || persona.estado === 'ERROR_ENVIO' || persona.estado === 'ENVIANDO' ? 'Reenviar' : 'Enviar carta' }}</button>
+              @if (!persona.pdf_firmado_disponible && !persona.pdf_vinculado && !esRetirado(persona)) {
+                <app-subir-carta-firmada #cargaFirma [disabled]="!puedeSubirFirma(persona)" [cartaId]="carta.id" [payroll]="persona.payroll" [contexto]="persona.nombre + ' · Nómina ' + persona.payroll" (guardado)="firmaSubida($event)" />
+                <button class="signed-upload-button" type="button" [disabled]="!puedeSubirFirma(persona)" [attr.title]="puedeSubirFirma(persona) ? 'Agregar PDF firmado' : 'No disponible para una carta firmada, retirada o con envío en curso'" (click)="cargaFirma.abrir()">Agregar carta firmada</button>
+              }
+              <!-- <button class="primary" type="button" [disabled]="procesando || cerrada || esRetirado(persona) || persona.estado !== 'ENVIADO'" (click)="firmar(persona)">Registrar firma</button>-->
+              }
+              <button class="retire-button" type="button" [disabled]="procesando || cerrada || esRetirado(persona) || persona.rol === 'TITULAR' || persona.estado === 'ENVIANDO'" (click)="retirar(persona)" [attr.title]="persona.rol === 'TITULAR' ? 'El titular solo cambia por reasignación' : null">Retirar del equipo</button>
+              }
+            </div>
+          </div>
+          @if (!persona.cicloArchivado && motivoAcciones(persona)) { <p class="action-explanation person-action-explanation">{{ motivoAcciones(persona) }}</p> }
+          @if (persona.rol === 'TITULAR' && !cerrada) { }
+          @if (historialAbierto === clavePersona(persona)) {
+            <section class="person-history" [id]="'historial-persona-' + carta.id + '-' + clavePersona(persona)" [attr.aria-label]="'Historial de ' + persona.nombre">
+              <h5>Actividad de esta carta</h5>
+              @if (historial(persona).length) {
+                <ol class="timeline">
+                  @for (evento of historial(persona); track $index) {
+                    <li [class.signed-added]="evento.accion === 'CARTA_AGREGADA_CARPETA'"><span class="timeline-dot" aria-hidden="true"></span><div><strong>{{ accionHistorial(evento.accion) }}</strong><p>{{ evento.fecha | date:'dd/MM/yyyy · HH:mm' }} · <span>{{ usuarioHistorial(evento, persona) }}</span></p>@if (evento.detalle) { <span class="event-detail">{{ detalleHistorial(evento, persona) }}</span> }</div></li>
+                  }
+                </ol>
+              } @else {
+                <p class="history-empty">Aún no hay movimientos. Aquí aparecerán los envíos, reenvíos y el registro de firma de esta persona.</p>
+              }
+            </section>
+          }
+        </article>
+      }
+    </div>
+    } @else {
+      @if (procesando) { <p role="status" class="notice">{{ accionActual }}</p> }
+    }
+  </section>
+<app-vincular-pdf-carpeta (vinculado)="pdfVinculado($event)" (ocupado)="vinculoOcupado($event)" />

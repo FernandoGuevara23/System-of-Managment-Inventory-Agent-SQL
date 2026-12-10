@@ -1,0 +1,87 @@
+<section class="shortcuts" aria-labelledby="shortcut-title">
+  <header class="section-header">
+    <div><h2 id="shortcut-title">Accesos directos</h2></div>
+    <div class="tools">
+      
+      <button class="primary" type="button" [disabled]="cargando || guardando" (click)="abrir()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>Agregar accesos</button>
+    </div>
+  </header>
+  @if (error && !editor.open) { <p role="alert" class="error">{{ error }}</p> }
+  @if (mensaje) { <app-alert type="success" title="Operación completada" [message]="mensaje" (dismissed)="mensaje = ''" /> }
+  @if (cargando) { <p role="status" class="empty">Cargando tus accesos…</p> }
+  @else {
+    <div class="cards">
+      @for (acceso of accesos; track acceso.id) {
+        <button class="shortcut-card" type="button" (click)="ejecutar(acceso)">
+          <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="acceso.icon" /></svg></span>
+          <span class="card-copy"><strong>{{ acceso.label }}</strong><small>{{ acceso.description }}</small></span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+      }
+    </div>
+    @if (disponible && !accesos.length) { <p class="empty">Agrega las acciones que más utilizas. Se guardarán para tu cuenta.</p> }
+  }
+</section>
+<dialog #editor class="editor" aria-labelledby="shortcut-editor-title" (cancel)="$event.preventDefault(); cerrar()">
+  <header><div><h2 id="shortcut-editor-title">Tus accesos directos</h2></div><button class="icon-button" type="button" [disabled]="guardando" (click)="cerrar()" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12 M6 18 18 6" /></svg></button></header>
+  <div class="dialog-content">
+  @if (!disponible) {
+    <p role="alert" class="error">{{ error || 'No se pudo cargar tu configuración.' }}</p>
+    <button type="button" (click)="recargarEditor()" [disabled]="cargando">{{ cargando ? 'Cargando…' : 'Volver a cargar' }}</button>
+  }
+  <fieldset [disabled]="guardando || !disponible || cargando">
+    <legend class="sr-only">Selecciona y ordena tus accesos</legend>
+    <div class="editor-grid">
+      <div class="available">
+        <label class="search-label" for="shortcut-search">Acciones disponibles</label>
+        <input id="shortcut-search" type="search" appSearchClear [(ngModel)]="busqueda" placeholder="Buscar una acción…" />
+        <div class="options">
+          @for (acceso of opciones; track acceso.id) {
+            <button class="option" type="button" [class.selected]="borrador.includes(acceso.id)" [attr.aria-pressed]="borrador.includes(acceso.id)" (click)="cambiar(acceso.id)">
+              <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="acceso.icon" /></svg></span>
+              <span class="card-copy"><strong>{{ acceso.label }}</strong><small>{{ acceso.description }}</small></span>
+              <span class="selection-label">{{ borrador.includes(acceso.id) ? '✓ Quitar' : '+ Agregar' }}</span>
+            </button>
+          } @empty { <p class="empty">No hay acciones con ese nombre.</p> }
+        </div>
+      </div>
+      <aside class="chosen">
+        <h3>Dashboard <span class="count">{{ borrador.length }}</span></h3>
+        <ol aria-live="polite">
+          @for (id of borrador; track id; let i = $index) {
+            <li><span class="position">{{ i + 1 }}</span><strong>{{ nombre(id) }}</strong><div class="tools order-tools">
+              <button class="icon-button" type="button" [disabled]="i === 0" (click)="mover(i,-1)" [attr.aria-label]="'Subir ' + nombre(id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6" /></svg></button>
+              <button class="icon-button" type="button" [disabled]="i === borrador.length - 1" (click)="mover(i,1)" [attr.aria-label]="'Bajar ' + nombre(id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6" /></svg></button>
+              <button class="icon-button remove" type="button" (click)="cambiar(id)" [attr.aria-label]="'Quitar ' + nombre(id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10 M7 17 17 7" /></svg></button>
+            </div></li>
+          } @empty { <li class="empty">Agrega tus accesos directos.</li> }
+        </ol>
+      </aside>
+    </div>
+  </fieldset>
+  @if (error && disponible) { <p role="alert" class="error">{{ error }}</p> }
+  </div>
+  <footer><div class="tools"><button type="button" [disabled]="guardando" (click)="cerrar()">Cancelar</button><button class="primary" type="button" [disabled]="guardando || !disponible || cargando" (click)="guardar()">{{ guardando ? 'Guardando…' : 'Guardar accesos' }}</button></div></footer>
+</dialog>
+<dialog #selector class="record-selector" aria-labelledby="shortcut-action-title" (cancel)="$event.preventDefault(); cerrarSelector()">
+  <header><div><h2 id="shortcut-action-title">{{ seleccion?.label }}</h2></div><button class="icon-button" type="button" (click)="cerrarSelector()" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12 M6 18 18 6" /></svg></button></header>
+  <div class="dialog-content">
+  <form class="search-form" (ngSubmit)="buscar()"><label class="sr-only" for="shortcut-record-search">Buscar registro</label><input id="shortcut-record-search" type="search" appSearchClear autofocus name="termino" [(ngModel)]="termino" maxlength="100" placeholder="Buscar por nombre, nómina o identificador…" /><button class="primary" type="submit" [disabled]="buscando">Buscar</button></form>
+  @if (errorBusqueda) { <p class="error" role="alert">{{ errorBusqueda }}</p> }
+  @if (buscando) { <p class="empty" role="status">Buscando registros…</p> }
+  @else {
+    <div class="results">
+      @for (resultado of resultados; track resultado.id) {
+        <button type="button" class="result" (click)="elegir(resultado.id)"><span><strong>{{ resultado.nombre }}</strong><small>{{ resultado.detalle }}</small></span><span class="open-action">Seleccionar</span></button>
+      } @empty { @if (!errorBusqueda) { <p class="empty">No se encontraron registros. Prueba otra búsqueda.</p> } }
+    </div>
+    @if (resultados.length === 25) { <p class="hint">Se muestran los primeros 25 resultados. Escribe más datos para precisar la búsqueda.</p> }
+  }
+  </div>
+  <footer><button type="button" (click)="cerrarSelector()">Cancelar</button></footer>
+</dialog>
+
+<app-reporte-columnas [tipo]="tipoReporte" [ids]="idsReporte" [orden]="ordenReporte" [mostrarBoton]="false" />
+@if (operacion; as actual) {
+  <app-dashboard-operacion [operacion]="actual" (cerrado)="cerrarOperacion()" (guardado)="operacionGuardada($event)" (actualizado)="movimientoGuardado.emit()" />
+}

@@ -1,9 +1,11 @@
+import { ReporteColumnasComponent } from '../../../../shared/components/reporte-columnas/reporte-columnas.component';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReporteVenta, ResumenVenta } from '../../../../models/ventas.models';
 import { ReportesService } from '../../../../services/reportes.service';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { tablerListDetails } from '@ng-icons/tabler-icons';
 import { fluentDocumentPdf } from '@ng-icons/fluent-ui';
@@ -11,7 +13,7 @@ import {lucideArrowLeft as remixArrowLeftLine} from '@ng-icons/lucide';
 @Component({
   selector: 'app-ventas-historial',
   standalone: true,
-  imports: [CommonModule, FormsModule, AlertComponent, NgIconComponent],
+  imports: [ReporteColumnasComponent, CommonModule, FormsModule, AlertComponent, NgIconComponent, SearchClearDirective],
   viewProviders: [provideIcons({ tablerListDetails, fluentDocumentPdf, remixArrowLeftLine })],
   templateUrl: './ventas-historial.component.html',
   styleUrl: '../scrap-historial/scrap-historial.component.css'

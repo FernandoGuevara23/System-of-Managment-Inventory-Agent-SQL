@@ -9,10 +9,11 @@ import { lucideHistory as remixHistoryLine,
 lucideRecycle as remixRecycleLine,
 } from '@ng-icons/lucide';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 @Component({
   selector: 'app-scrap',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent, SearchClearDirective],
   viewProviders: [provideIcons({ remixHistoryLine, remixRecycleLine })],
   templateUrl: './scrap.component.html',
   styleUrl: './scrap.component.css'

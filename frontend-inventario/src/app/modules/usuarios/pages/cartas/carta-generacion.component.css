@@ -618,3 +618,7 @@
     transition: none;
   }
 }
+
+.modal-header-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.modal-header-actions button:disabled { opacity:.5; cursor:not-allowed; }
+.modal-header-actions button:focus-visible { outline:2px solid #6378f1; outline-offset:3px; }

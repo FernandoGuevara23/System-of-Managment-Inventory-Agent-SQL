@@ -1,0 +1,16 @@
+@if (mostrarBoton) { <button class="primary" type="button" (click)="abrir()">Configurar y descargar PDF</button> }
+<dialog #selector aria-labelledby="report-fields-title" (click)="$event.stopPropagation()" (cancel)="$event.preventDefault(); cerrar()">
+  <header><div><h2 id="report-fields-title">Columnas del reporte</h2></div><button type="button" aria-label="Cerrar selector" [disabled]="generando" (click)="cerrar()">×</button></header>
+  <div class="report-content">
+  <div class="selection-actions"><button type="button" [disabled]="generando" (click)="todas()">Seleccionar todos</button><button type="button" [disabled]="generando" (click)="limpiar()">Limpiar selección</button><span>{{ seleccion.size }} seleccionados</span></div>
+  <fieldset [disabled]="generando"><div class="fields">
+    @for (campo of campos; track campo.key) {
+      <label [class.chosen]="seleccion.has(campo.key)"><input type="checkbox" [checked]="seleccion.has(campo.key)" (change)="cambiar(campo.key, $event)" />{{ campo.label }}</label>
+    }
+  </div></fieldset>
+  @if (!seleccion.size) { <p role="status">Selecciona al menos un campo.</p> }
+  @if (error) { <p class="error" role="alert">{{ error }}</p> }
+  @if (generando) { <p role="status">Generando PDF…</p> }
+  </div>
+  <footer><button type="button" [disabled]="generando" (click)="cerrar()">Cancelar</button><button class="primary" type="button" [disabled]="generando || !seleccion.size" (click)="descargar()">{{ generando ? 'Generando…' : 'Descargar Reporte ' }}</button></footer>
+</dialog>

@@ -5,8 +5,8 @@ by editing this MSBuild file. In order to learn more about this please visit htt
 -->
 <Project>
   <PropertyGroup>
-    <_PublishTargetUrl>C:\Users\Invitado\Desktop\TRG2.0_VNET\publicacion2</_PublishTargetUrl>
-    <History>True|2026-11-11T14:17:10.8844313Z||;</History>
+    <_PublishTargetUrl>C:\Users\Invitado\Downloads\publish6</_PublishTargetUrl>
+    <History>True|2026-12-08T16:02:12.2868013Z||;True|2026-12-07T12:39:47.3110252-06:00||;True|2026-12-07T12:21:00.3533777-06:00||;True|2026-12-03T14:26:38.9783235-06:00||;True|2026-12-02T15:01:39.2036205-06:00||;True|2026-12-02T14:35:10.0533697-06:00||;True|2026-12-02T14:15:22.1374139-06:00||;True|2026-12-02T08:35:23.6383516-06:00||;True|2026-12-02T08:32:02.3467794-06:00||;True|2026-11-12T14:32:42.6131474-06:00||;True|2026-11-12T14:30:04.6301465-06:00||;True|2026-11-11T08:17:10.8844313-06:00||;</History>
     <LastFailureDetails />
   </PropertyGroup>
 </Project>

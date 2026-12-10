@@ -8,7 +8,7 @@
 
   <section class="panel">
     <label class="search-field">
-      <input type="search" [(ngModel)]="termino" placeholder="buscar telefono...">
+      <input type="search" appSearchClear [(ngModel)]="termino" placeholder="buscar telefono...">
     </label>
 
     <p *ngIf="error" class="error-state">{{ error }}</p>

@@ -31,7 +31,7 @@
       </div>
     </div>
     <div class="toolbar">
-      <label class="search-box" for="buscar-donaciones"><span class="search-input-wrap"><span class="search-icon" aria-hidden="true"></span><input id="buscar-donaciones" type="search" [formControl]="busqueda" placeholder="Service Tag, hostname, modelo o empleado..."></span></label>
+      <label class="search-box" for="buscar-donaciones"><span class="search-input-wrap"><span class="search-icon" aria-hidden="true"></span><input id="buscar-donaciones" type="search" appSearchClear [formControl]="busqueda" placeholder="Service Tag, hostname, modelo o empleado..."></span></label>
       <button class="select-all" type="button" [disabled]="!equiposFiltrados().length" (click)="seleccionarTodos()">
         <span class="selection-mark" aria-hidden="true">{{ todosVisiblesSeleccionados() ? '−' : '+' }}</span>
         {{ todosVisiblesSeleccionados() ? 'Quitar selección' : 'Seleccionar Todas' }}

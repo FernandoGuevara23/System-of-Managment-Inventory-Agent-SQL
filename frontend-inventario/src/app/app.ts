@@ -1,9 +1,10 @@
-import { Component, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { lucideBell, lucideMoon, lucideSun } from '@ng-icons/lucide';
-import { filter, interval, Subscription } from 'rxjs';
+import { filter, finalize, interval, Subscription, timeout } from 'rxjs';
 import { SidebarComponent, Screen } from './modules/usuarios/pages/sidebar/sidebar.component';
 import { UsuarioService } from './services/usuario.service';
 import { NotificacionesService } from './services/notificaciones.service';
@@ -51,9 +52,19 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
                   <h2>Notificaciones</h2>
                   <p *ngIf="notificationCount > 0">{{ notificationCount }} pendientes</p>
                 </div>
-                <span class="notification-panel-count" *ngIf="notificationCount > 0">
-                  {{ notificationCount > 99 ? '99+' : notificationCount }}
-                </span>
+                <div class="notification-panel-actions" *ngIf="notificationCount > 0">
+                  <span class="notification-panel-count">
+                    {{ notificationCount > 99 ? '99+' : notificationCount }}
+                  </span>
+                  <button
+                    type="button"
+                    class="notification-clear-all"
+                    [disabled]="notificationActionId !== null || clearingNotifications"
+                    (click)="dismissAllNotifications($event)"
+                  >
+                    Limpiar todo
+                  </button>
+                </div>
               </header>
               <p class="notification-error" *ngIf="notificationError" role="alert">
                 {{ notificationError }}
@@ -64,16 +75,22 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
               <p class="notification-empty" *ngIf="!notificationLoading && !notificationError && notifications.length === 0">
                 No hay notificaciones pendientes.
               </p>
-              <button
-                type="button"
-                class="notification-item"
-                *ngFor="let notification of notifications"
-                (click)="openNotification(notification)"
-              >
-                <span class="notification-category">{{ notification.categoria }}</span>
-                <strong>{{ notification.titulo }}</strong>
-                <span>{{ notification.mensaje }}</span>
-              </button>
+              <div class="notification-item" *ngFor="let notification of notifications">
+                <button type="button" class="notification-open" (click)="openNotification(notification)">
+                  <span class="notification-category">{{ notification.categoria }}</span>
+                  <strong>{{ notification.titulo }}</strong>
+                  <span>{{ notification.mensaje }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="notification-dismiss"
+                  [disabled]="notificationActionId !== null || clearingNotifications"
+                  [attr.aria-label]="'Quitar notificación: ' + notification.titulo"
+                  (click)="dismissNotification(notification, $event)"
+                >
+                  ×
+                </button>
+              </div>
               <p class="notification-overflow" *ngIf="notificationCount > notifications.length">
                 Mostrando {{ notifications.length }} de {{ notificationCount }} notificaciones.
               </p>
@@ -106,9 +123,9 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
   `,
   styles: [`
     :host {
-      --sidebar-bg: #069b93;
-      --sidebar-hover: rgba(25, 131, 108, 0.12);
-      --sidebar-active: #1a1111;
+      --sidebar-bg: var(--color-brand);
+      --sidebar-hover: color-mix(in srgb, var(--color-brand) 12%, transparent);
+      --sidebar-active: rgb(255 255 255 / 18%);
       display: block;
       min-height: 100vh;
       min-height: 100dvh;
@@ -118,7 +135,7 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
       display: flex;
       min-height: 100vh;
       min-height: 100dvh;
-      background: #f4f7fb;
+      background: var(--color-canvas);
     }
 
     app-sidebar {
@@ -134,7 +151,7 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
       min-width: 0;
       min-height: 100vh;
       min-height: 100dvh;
-      background: #f4f7fb;
+      background: var(--color-canvas);
     }
 
     .content-toolbar {
@@ -283,27 +300,78 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
       text-align: center;
     }
 
+    .notification-panel-actions {
+      align-items: center;
+      display: flex;
+      gap: 8px;
+    }
+
+    .notification-clear-all,
+    .notification-dismiss {
+      background: transparent;
+      border: 0;
+      color: #17694f;
+      cursor: pointer;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px;
+    }
+
+    .notification-clear-all:disabled,
+    .notification-dismiss:disabled {
+      cursor: wait;
+      opacity: .55;
+    }
+
     .notification-item {
+      align-items: flex-start;
+      border-bottom: 1px solid #eef2f7;
+      display: flex;
+      gap: 4px;
+    }
+
+    .notification-open {
       align-items: flex-start;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid #eef2f7;
       color: #334155;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       gap: 5px;
+      min-width: 0;
       padding: 13px 8px;
       text-align: left;
       transition: background-color .15s ease;
-      width: 100%;
+      flex: 1;
     }
 
-    .notification-item:hover {
+    .notification-dismiss {
+      align-self: center;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      font-size: 20px;
+      font-weight: 400;
+      height: 30px;
+      line-height: 1;
+      margin: 0 2px 0 0;
+      padding: 0;
+      width: 30px;
+    }
+
+    .notification-dismiss:hover:not(:disabled) {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .notification-open:hover {
       background: #f5faf7;
     }
 
-    .notification-item:focus-visible {
+    .notification-open:focus-visible,
+    .notification-dismiss:focus-visible,
+    .notification-clear-all:focus-visible {
       outline: 2px solid #248365;
       outline-offset: -2px;
     }
@@ -315,12 +383,12 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
       text-transform: uppercase;
     }
 
-    .notification-item strong {
+    .notification-open strong {
       color: #10213e;
       font-size: 13px;
     }
 
-    .notification-item > span:last-child,
+    .notification-open > span:last-child,
     .notification-empty,
     .notification-overflow,
     .notification-error {
@@ -372,7 +440,7 @@ import { EmailSendingComponent } from './shared/components/email-sending/email-s
 
     @media (max-width: 700px) {
       app-sidebar {
-        width: 64px;
+        width: 68px;
       }
 
       .content-toolbar {
@@ -415,13 +483,20 @@ export class App implements OnDestroy {
   notificationError = '';
   notificationLoading = true;
   notificationsOpen = false;
+  notificationActionId: string | null = null;
+  clearingNotifications = false;
   private readonly subscriptions = new Subscription();
+  private notificationsRequest?: Subscription;
 
   constructor(
     private readonly router: Router,
     private readonly usuarioService: UsuarioService,
-    private readonly notificacionesService: NotificacionesService
+    private readonly notificacionesService: NotificacionesService,
+    private readonly cd: ChangeDetectorRef
   ) {
+    this.subscriptions.add(this.notificacionesService.cambios$.subscribe(() => {
+      if (!this.isLoginRoute()) this.loadNotifications();
+    }));
     this.applyTheme();
     this.updateActiveScreen(this.router.url);
     this.subscriptions.add(this.router.events
@@ -430,6 +505,10 @@ export class App implements OnDestroy {
         this.updateActiveScreen(event.urlAfterRedirects);
         this.notificationsOpen = false;
         if (!this.isLoginRoute()) this.loadNotifications();
+        else {
+          this.notificationsRequest?.unsubscribe();
+          this.notifications = []; this.notificationCount = 0; this.notificationError = '';
+        }
       }));
     this.subscriptions.add(interval(60_000).subscribe(() => {
       if (!this.isLoginRoute()) this.loadNotifications();
@@ -493,9 +572,77 @@ export class App implements OnDestroy {
     void this.router.navigateByUrl(notification.url);
   }
 
+  dismissNotification(notification: Notificacion, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.notificationActionId !== null || this.clearingNotifications) return;
+
+    this.notificationsRequest?.unsubscribe();
+    this.notificationActionId = notification.id;
+    this.notificationError = '';
+    const request = this.notificacionesService.descartar(notification.id).pipe(
+      finalize(() => {
+        this.notificationActionId = null;
+        this.cd.markForCheck();
+      })
+    ).subscribe({
+      next: (respuesta) => {
+        if (!respuesta.success) {
+          this.notificationError = respuesta.error ?? 'No se pudo quitar la notificación.';
+          return;
+        }
+        this.loadNotifications();
+      },
+      error: (error) => {
+        this.notificationError = this.notificationActionError(error, 'No se pudo quitar la notificación.');
+      }
+    });
+    this.subscriptions.add(request);
+  }
+
+  dismissAllNotifications(event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.notificationActionId !== null || this.clearingNotifications) return;
+
+    this.notificationsRequest?.unsubscribe();
+    this.clearingNotifications = true;
+    this.notificationError = '';
+    const request = this.notificacionesService.descartarTodas().pipe(
+      finalize(() => {
+        this.clearingNotifications = false;
+        this.cd.markForCheck();
+      })
+    ).subscribe({
+      next: (respuesta) => {
+        if (!respuesta.success) {
+          this.notificationError = respuesta.error ?? 'No se pudieron quitar las notificaciones.';
+          return;
+        }
+        this.loadNotifications();
+      },
+      error: (error) => {
+        this.notificationError = this.notificationActionError(error, 'No se pudieron quitar las notificaciones.');
+      }
+    });
+    this.subscriptions.add(request);
+  }
+
+  private notificationActionError(error: HttpErrorResponse, fallback: string): string {
+    if (error.status === 405) {
+      return 'La API activa no reconoce el descarte (HTTP 405). Reinicia o actualiza el backend.';
+    }
+    if (error.status === 500) {
+      return 'No se pudo guardar el descarte. Revisa los logs y los permisos de escritura del servidor en App_Data.';
+    }
+    return error.error?.error ?? `${fallback} (HTTP ${error.status}).`;
+  }
+
   private loadNotifications(): void {
+    this.notificationsRequest?.unsubscribe();
     this.notificationLoading = true;
-    this.notificacionesService.obtener().subscribe({
+    this.notificationsRequest = this.notificacionesService.obtener().pipe(
+      timeout(15000),
+      finalize(() => { this.notificationLoading = false; this.cd.markForCheck(); })
+    ).subscribe({
       next: (respuesta) => {
         this.notificationLoading = false;
         if (!respuesta.success || !respuesta.data) {
@@ -506,9 +653,11 @@ export class App implements OnDestroy {
         this.notificationCount = respuesta.data.total;
         this.notificationError = '';
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.notificationLoading = false;
-        this.notificationError = 'No se pudieron cargar las notificaciones.';
+        this.notificationError = error.status === 500
+          ? 'No se pudieron cargar: revisa los logs del servidor y el acceso al archivo de descartes en App_Data.'
+          : error.error?.error ?? `No se pudieron cargar las notificaciones (HTTP ${error.status}).`;
       }
     });
   }
@@ -530,6 +679,7 @@ export class App implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.notificationsRequest?.unsubscribe();
     this.subscriptions.unsubscribe();
   }
 }

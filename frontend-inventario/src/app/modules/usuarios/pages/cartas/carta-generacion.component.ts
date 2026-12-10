@@ -1,5 +1,6 @@
+import { CartaParticipantesComponent } from './carta-participantes.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CartaResponsiva, CartaTipo } from '../../../../models/cartas.model';
 import { Empleado, EquipoAsignado } from '../../../../models/empleados.model';
@@ -10,17 +11,18 @@ import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { fluentDocumentPdf } from '@ng-icons/fluent-ui'
 import { simpleMinutemailer } from '@ng-icons/simple-icons';
 import { matMarkEmailReadFillOutline } from '@ng-icons/material-symbols/outline';
-import { DialogService } from '../../../../shared/services/dialog.service';
 import { EmailSendingService } from '../../../../shared/services/email-sending.service';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 @Component({
   selector: 'app-carta-generacion',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgIconComponent],
+  imports: [CommonModule, FormsModule, NgIconComponent, CartaParticipantesComponent, SearchClearDirective],
    viewProviders: [provideIcons({ fluentDocumentPdf, simpleMinutemailer, matMarkEmailReadFillOutline })],
   templateUrl: './carta-generacion.component.html',
   styleUrl: './carta-generacion.component.css'
 })
 export class CartaGeneracionComponent implements OnInit {
+  @ViewChild(CartaParticipantesComponent) detalleParticipantes?: CartaParticipantesComponent;
   @Input() titular: Empleado | null = null;
   @Input({ required: true }) tipo!: CartaTipo;
   @Input() equipos: EquipoAsignado[] = [];
@@ -43,12 +45,15 @@ export class CartaGeneracionComponent implements OnInit {
   enviando = false;
   error = '';
   cartaCreada: CartaResponsiva | null = null;
+  actualizarParticipantes(carta: CartaResponsiva): void {
+    this.cartaCreada = carta;
+    this.enviada.emit(carta);
+  }
 
   constructor(
     private readonly empleadosService: EmpleadosService,
     private readonly cartasService: CartaResponsivaService,
     private readonly changeDetectorRef: ChangeDetectorRef,
-    private readonly dialogs: DialogService,
     private readonly emailSendingService: EmailSendingService
   ) {}
 
@@ -211,19 +216,8 @@ export class CartaGeneracionComponent implements OnInit {
     }
   }
 
-  async enviarCarta(): Promise<void> {
+  enviarCarta(): void {
     if (!this.cartaCreada || this.enviando || this.cartaCreada.estado !== 'SIN_ENVIAR') {
-      return;
-    }
-
-    const destinatarios = [
-      this.titularActual?.Correo,
-      ...this.seleccionados.map((persona) => persona.Correo)
-    ].filter((correo): correo is string => Boolean(correo?.trim()));
-    const detalleDestinatarios = destinatarios.length
-      ? `Destinatarios: ${destinatarios.join(', ')}`
-      : 'No hay correos registrados para los empleados seleccionados.';
-    if (!await this.dialogs.confirm(`¿Enviar la carta ${this.cartaCreada.id} ahora?\n${detalleDestinatarios}`)) {
       return;
     }
 
@@ -254,3 +248,4 @@ export class CartaGeneracionComponent implements OnInit {
     });
   }
 }
+

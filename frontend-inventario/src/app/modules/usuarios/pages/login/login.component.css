@@ -11,6 +11,13 @@
   display: block;
   min-height: 100vh;
   min-height: 100dvh;
+  box-sizing: border-box;
+}
+
+:host *,
+:host *::before,
+:host *::after {
+  box-sizing: inherit;
 }
 
 .login-page {
@@ -20,7 +27,7 @@
   min-height: 100dvh;
   background: var(--login-background);
   color: var(--login-ink);
-  font-family: "SF Pro Text", "SF Pro Icons", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: var(--font-family-sans, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 .login-branding {
@@ -260,6 +267,141 @@
 
 .environment-badge-mobile {
   display: none;
+}
+
+.login-notices--green {
+  width: min(100%, 520px);
+  margin: 24px 0 0;
+}
+
+.brand-content:has(.login-notices--green) {
+  padding: 36px 0 28px;
+}
+
+.brand-content:has(.login-notices--green) .brand-decoration {
+  display: none;
+}
+
+.login-branding .login-notices {
+  margin: 0;
+  border-color: rgba(216, 248, 237, 0.75);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 42px rgba(0, 52, 48, 0.14);
+}
+
+.login-branding .login-notices__list {
+  max-height: 210px;
+}
+
+.login-notices--mobile {
+  display: none;
+}
+
+.login-notices {
+  margin: -12px 0 25px;
+  padding: 16px;
+  border: 1px solid #cce9df;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f3fbf8, #fff);
+}
+
+.login-notices__heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+
+.login-notices__icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  background: #d9f3e9;
+  color: #087f75;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.login-notices__icon ng-icon {
+  display: grid;
+  place-items: center;
+}
+
+.login-notices__heading h3,
+.login-notice h4 {
+  margin: 0;
+  color: var(--login-ink);
+}
+
+.login-notices__heading h3 {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.login-notices__heading p {
+  margin: 3px 0 0;
+  color: var(--login-muted);
+  font-size: 11px;
+}
+
+.login-notices__list {
+  display: grid;
+  max-height: 230px;
+  gap: 8px;
+  overflow: auto;
+  padding-right: 3px;
+}
+
+.login-notice {
+  padding: 11px 12px;
+  border: 1px solid rgba(204, 233, 223, 0.85);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.login-notice h4 {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.login-notice p {
+  margin: 5px 0 9px;
+  color: var(--login-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.login-notice footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 12px;
+  color: #438174;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+:host-context(html[data-theme="dark"]) .login-notices {
+  border-color: #31584f;
+  background: linear-gradient(135deg, #1a332f, #172337);
+}
+
+:host-context(html[data-theme="dark"]) .login-notices__icon {
+  background: #23483f;
+  color: #83e1cd;
+}
+
+:host-context(html[data-theme="dark"]) .login-notice {
+  border-color: #304b46;
+  background: rgba(17, 28, 46, 0.72);
+}
+
+:host-context(html[data-theme="dark"]) .login-notice footer {
+  color: #83cbbb;
 }
 .badge-container {
     display: flex;
@@ -574,6 +716,10 @@
     margin-bottom: 34px;
   }
 
+  .login-notices--mobile {
+    display: block;
+  }
+
   .mobile-brand .brand-mark {
     border-color: rgba(8, 127, 117, 0.22);
     background: rgba(8, 127, 117, 0.1);
@@ -591,11 +737,22 @@
   .environment-badge-mobile {
     display: inline-flex;
     margin: 0 0 12px;
-    padding: 8px 13px;
-    font-size: 18px;
+    padding: 7px 11px;
+    border-color: rgba(8, 127, 117, 0.18);
+    background: rgba(8, 127, 117, 0.09);
+    box-shadow: none;
+    color: var(--login-accent);
+    font-size: 12px;
+    letter-spacing: 0.08em;
   }
 
   :host-context(html[data-theme="dark"]) .mobile-brand .brand-mark {
+    border-color: rgba(104, 212, 191, 0.3);
+    background: rgba(104, 212, 191, 0.12);
+    color: #83e1cd;
+  }
+
+  :host-context(html[data-theme="dark"]) .environment-badge-mobile {
     border-color: rgba(104, 212, 191, 0.3);
     background: rgba(104, 212, 191, 0.12);
     color: #83e1cd;

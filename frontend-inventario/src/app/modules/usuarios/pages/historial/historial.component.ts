@@ -6,11 +6,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EquiposService } from '../../../../services/equipos.service';
 import { MovimientoEquipo } from '../../../../models/equipos.model';
 import { BadgeComponent } from '../../../../shared/components/badge/badge.component';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 
 @Component({
   selector: 'app-historial',
   standalone: true,
-  imports: [CommonModule, FormsModule, BadgeComponent],
+  imports: [CommonModule, FormsModule, BadgeComponent, SearchClearDirective],
   templateUrl: './historial.component.html',
   styleUrls: ['./historial.component.css'],
 })
@@ -142,12 +143,33 @@ export class HistorialComponent implements OnInit {
     });
   }
 
+  get inicioRangoAcciones(): number {
+    return this.registros.length ? (this.paginaActual - 1) * this.accionesPorPagina + 1 : 0;
+  }
+
+  get finRangoAcciones(): number {
+    return (this.paginaActual - 1) * this.accionesPorPagina + this.registros.length;
+  }
+
   numeroRegistro(registro: MovimientoEquipo): number {
     const indice = this.registros.findIndex((movimiento) => movimiento.Id === registro.Id);
     return this.totalAcciones - ((this.paginaActual - 1) * this.accionesPorPagina) - indice;
   }
 
   getModulo(registro: MovimientoEquipo): string {
+    const etiquetasModulo: Record<string, string> = {
+      EQUIPOS: 'Equipos',
+      CARTAS: 'Cartas responsivas',
+      SCRAP: 'Scrap',
+      DONACIONES: 'Donaciones',
+      PRODUCCION: 'Producción',
+      VENTAS: 'Ventas',
+      LINEAS: 'Líneas',
+      EMPLEADOS: 'Empleados',
+    };
+    const modulo = (registro.Modulo ?? '').toUpperCase();
+    if (etiquetasModulo[modulo]) return etiquetasModulo[modulo];
+
     const normalizar = (valor: string): string => valor
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -156,7 +178,7 @@ export class HistorialComponent implements OnInit {
     const accion = normalizar(registro.Accion ?? '');
     const serviceTag = (registro.Service_Tag ?? '').toUpperCase();
 
-    if (accion.startsWith('carta_') || serviceTag.startsWith('CARTA-') || detalle.includes('carta responsiva')) {
+    if (accion === 'participante_agregado' || accion === 'participante_retirado' || accion.startsWith('carta_') || serviceTag.startsWith('CARTA-') || detalle.includes('carta responsiva')) {
       return 'Cartas responsivas';
     }
     if (accion.includes('scrap') || accion.includes('recicladora')) return 'Scrap';
@@ -175,6 +197,32 @@ export class HistorialComponent implements OnInit {
     if (detalle.includes('produccion')) return 'Producción';
     if (detalle.includes('venta')) return 'Ventas';
     return 'Equipos';
+  }
+
+  esFirmaCartaPorArchivo(registro: MovimientoEquipo): boolean {
+    return this.getModulo(registro) === 'Cartas responsivas'
+      && ['CARTA_AGREGADA_CARPETA', 'CARTA_FIRMADA_ARCHIVO', 'CARTA_PDF_FIRMADO_ADJUNTADO'].includes(registro.Accion?.trim().toUpperCase() ?? '');
+  }
+
+  usuarioVisible(registro: MovimientoEquipo): string {
+    return registro.Usuario || this.extractUsuario(registro.Detalle) || 'Sistema';
+  }
+
+  detalleVisible(registro: MovimientoEquipo): string {
+    const detalle = registro.Detalle || 'Sin detalle';
+    if (!this.esFirmaCartaPorArchivo(registro)) {
+      const esCarta = this.getModulo(registro) === 'Cartas responsivas';
+      const detalleLimpio = detalle
+        .replace(/^Administrador(?:\s*\([^)]*\)|:\s*[^:\s]+:?)\s*/i, '')
+        .trim();
+      return esCarta
+        ? detalleLimpio.replace(/\s*-\s*-?\d{2}-\d{2}-\d{4}\s*$/, '').trim()
+        : detalleLimpio;
+    }
+    const firma = detalle.match(/nómina\s+([^:]+):\s*(.+?)(?:\.\s*(?:SHA256:|$)|$)/i);
+    if (firma) return `Carta firmada registrada nómina ${firma[1].trim()}: ${firma[2].trim()}.`;
+    const filename = detalle.split(/\s*·\s*SHA256:/i)[0].trim().replace(/\.$/, '');
+    return `Carta firmada registrada nómina ${registro.Detalle?.match(/nómina\s+([^:]+):/i)?.[1]?.trim() ?? ''}: ${filename}.`;
   }
 
   getEquipoReferenciado(registro: MovimientoEquipo): string {
@@ -196,8 +244,11 @@ export class HistorialComponent implements OnInit {
   mapAccion(accion: string): string {
     const valor = (accion ?? '').trim().toUpperCase();
     const map: Record<string, string> = {
+      PARTICIPANTE_AGREGADO: 'Participante agregado',
+      PARTICIPANTE_RETIRADO: 'Participante retirado',
       CREACION: 'Agregado',
       ACTUALIZACION: 'Editado',
+      REGRESO_STOCK: 'Regreso a Disponible',
       CARGA_MASIVA: 'Carga masiva',
       REASIGNACION: 'Asignación',
       LIBERACION: 'Dado de baja',
@@ -217,9 +268,16 @@ export class HistorialComponent implements OnInit {
       'ASIGNACION': 'Asignación',
       'EDITADO': 'Editado',
       'AGREGADO': 'Agregado',
+      'CARTA_AGREGADA_CARPETA': 'Carta firmada agregada',
+      'CARTA_PDF_VINCULADO': 'PDF vinculado desde carpeta',
+      'CARTA_PDF_FIRMADO_ADJUNTADO': 'Carta firmada agregada',
+      'CARTA_FIRMADA_ARCHIVO': 'Carta firmada agregada',
       'CARTA_ENVIADA': 'Carta responsiva enviada',
       'CARTA_CREADA': 'Carta responsiva creada',
       'CARTA_CERRADA': 'Carta responsiva cerrada',
+      'IMPORTACION_LINEA': 'Importación de línea',
+       'PRESTAMO': 'Préstamo',
+      'DEVOLUCION_PRESTAMO': 'Devolución de préstamo',
     };
 
     return map[valor] ?? (accion || 'Sin acción');

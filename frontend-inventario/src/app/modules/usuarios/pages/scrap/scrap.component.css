@@ -14,6 +14,7 @@
 
 .scrap-page {
   width: min(100%, var(--page-width));
+  max-width: 100%;
   min-height: 100vh;
   margin: 0 auto;
   background:
@@ -67,7 +68,7 @@
 
 .stats-grid {
   display: grid;
-  grid-template-columns: minmax(250px, 350px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 350px));
   margin-bottom: 15px;
 }
 
@@ -142,6 +143,7 @@
   border-radius: 14px;
   background: #fff;
   padding: 18px;
+  box-shadow: 0 5px 18px rgb(16 33 62 / 5%);
 }
 
 .workspace-heading {
@@ -238,9 +240,9 @@
 }
 
 .toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: 12px;
   margin: 16px 0 13px;
   border-top: 1px solid #edf2f7;
@@ -365,7 +367,7 @@
 
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   align-items: stretch;
   gap: 12px;
 }
@@ -373,7 +375,7 @@
 .scrap-card {
   position: relative;
   min-width: 0;
-  border: 1px solid #dce5ed;
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: #fff;
   cursor: pointer;
@@ -560,6 +562,64 @@
   text-align: center;
 }
 
+:host-context(html[data-theme="dark"]) {
+  --ink: #e2e8f0;
+  --muted: #b7c4d5;
+  --border: #34445d;
+  --accent: #70c4a0;
+  --accent-dark: #8bd5b2;
+}
+
+:host-context(html[data-theme="dark"]) .scrap-page {
+  background: radial-gradient(ellipse at 96% 0, rgb(112 196 160 / 7%), transparent 34%), #0f172a;
+}
+
+:host-context(html[data-theme="dark"]) .stat-card,
+:host-context(html[data-theme="dark"]) .workspace,
+:host-context(html[data-theme="dark"]) .scrap-card,
+:host-context(html[data-theme="dark"]) .order-modal {
+  border-color: #34445d !important;
+  background: #172337 !important;
+}
+
+:host-context(html[data-theme="dark"]) .stats-grid {
+  background: transparent !important;
+}
+
+:host-context(html[data-theme="dark"]) .stat-icon,
+:host-context(html[data-theme="dark"]) .select-all,
+:host-context(html[data-theme="dark"]) .selection-mark,
+:host-context(html[data-theme="dark"]) .modal-summary {
+  border-color: #35634f !important;
+  background: #1d3b34 !important;
+  color: #8bd5b2 !important;
+}
+
+:host-context(html[data-theme="dark"]) .button-secondary,
+:host-context(html[data-theme="dark"]) .close-button {
+  border-color: #465873 !important;
+  background: #1b2b3e !important;
+  color: #d5e0ee !important;
+}
+
+:host-context(html[data-theme="dark"]) .scrap-card.selected {
+  border-color: #70c4a0 !important;
+  background: #1a302f !important;
+}
+
+:host-context(html[data-theme="dark"]) .search-input-wrap,
+:host-context(html[data-theme="dark"]) .field textarea {
+  border-color: #465873 !important;
+  background: #111c2e !important;
+  color: #e2e8f0 !important;
+}
+
+:host-context(html[data-theme="dark"]) .empty-state {
+  border-color: #465873 !important;
+  background: #1b2b3e !important;
+  color: #b7c4d5 !important;
+}
+
 .modal-backdrop {
   position: fixed;
   z-index: 20;
@@ -696,10 +756,14 @@
     padding: 14px;
   }
 
-  .workspace-heading,
-  .toolbar {
+  .workspace-heading {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
   }
 
   .heading-actions {

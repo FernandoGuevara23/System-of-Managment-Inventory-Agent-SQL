@@ -1,0 +1,42 @@
+<!--<button class="primary upload-trigger" type="button" [disabled]="disabled || subiendo" (click)="abrir()">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7z M14 2v5h5 M12 18v-7 M9 14l3-3 3 3" /></svg>
+  Agregar carta firmada
+</button>-->
+<dialog #ventana [attr.aria-labelledby]="idInstancia + '-title'" (cancel)="$event.preventDefault(); cerrar()" [attr.aria-busy]="subiendo">
+  <header><div><h2 [id]="idInstancia + '-title'">Subir carta firmada</h2>@if (contexto) { <p>{{ contexto }}</p> }</div><button class="close" type="button" aria-label="Cerrar" [disabled]="subiendo" (click)="cerrar()">×</button></header>
+  <div class="content">
+    @if (cargando) { <p role="status">{{ cargaDirecta ? 'Consultando carpetas destino…' : 'Consultando carpeta…' }}</p> }
+    @if (!cargaDirecta && configuracion; as config) {
+      <div class="destination"><span>Carpeta de cartas</span><strong>{{ config.folder }}</strong></div>
+    }
+    @if (cargaDirecta && configuracion; as config) {
+      <label class="file-label">Carpeta destino</label>
+      <div class="destination destination-browser">
+        <strong>{{ carpetaActual }}</strong>
+        @if (carpetaPadre !== null) { <button type="button" class="folder-option" [disabled]="subiendo || cargando" (click)="navegarDestino(carpetaPadre)">Subir a carpeta anterior</button> }
+        @if (destinos.length) {
+          <div class="folder-list">
+            @for (destino of destinos; track destino.relativePath) { <button type="button" class="folder-option" [disabled]="subiendo || cargando" (click)="navegarDestino(destino.relativePath)">Abrir {{ destino.name }}</button> }
+          </div>
+        } @else { <small class="hint">No hay subcarpetas. El archivo se guardará en esta carpeta.</small> }
+      </div>
+    }
+    @if (!cargaDirecta && configuracion && !configuracion.enabled) { <p class="error">La carga desde carpeta está deshabilitada.</p> }
+    @if (cargaDirecta && configuracion && !configuracion.enabled) { <p class="error">La carga de firmas está deshabilitada en el servidor.</p> }
+    <fieldset [disabled]="subiendo || cargando">
+      <label class="file-label" [for]="idInstancia + '-file'">Archivo PDF</label>
+      <div class="file-picker-row">
+        <input #entrada class="file-input-hidden" [id]="idInstancia + '-file'" type="file" accept=".pdf,application/pdf" [disabled]="subiendo || cargando || !cargaHabilitada" (change)="seleccionar($event)" />
+        <button class="file-picker" type="button" [disabled]="subiendo || cargando || !cargaHabilitada" (click)="elegirArchivo()">Elegir archivo</button>
+        <span>{{ archivo?.name || 'Sin archivo seleccionado' }}</span>
+      </div>
+      @if (maxFileBytes > 0) { <small class="hint">Máximo {{ maxFileBytes / 1024 / 1024 }} MB. Los archivos existentes no se reemplazan.</small> }
+      @if (archivo) { <p class="filename">{{ archivo.name }}</p> }
+
+    </fieldset>
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (cargaDirecta && !configuracion && !cargando) { <button type="button" (click)="cargarDestinos()">Volver a consultar destinos</button> }
+    @if (!cargaDirecta && !configuracion && !cargando) { <button type="button" (click)="cargarCarpeta()">Volver a consultar carpeta</button> }
+  </div>
+  <footer><span role="status">{{ subiendo ? 'Guardando…' : '' }}</span><div><button type="button" [disabled]="subiendo" (click)="cerrar()">Cancelar</button><button class="primary" type="button" [disabled]="subiendo || cargando || !archivo || !cargaHabilitada" (click)="guardar()">{{ subiendo ? 'Guardando…' : 'Guardar PDF' }}</button></div></footer>
+</dialog>

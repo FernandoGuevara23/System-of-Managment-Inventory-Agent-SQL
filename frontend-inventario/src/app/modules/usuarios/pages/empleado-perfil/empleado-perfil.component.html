@@ -24,16 +24,24 @@
     <p class="state-message">{{ error }}</p>
   } @else if (empleado) {
     <header class="detail-header">
-      <label class="profile-photo" [class.editable]="editando" [attr.for]="editando ? 'perfil-foto-input' : null">
-        @if ((editando && vistaPreviaFoto) || (!editando && empleado.Foto_URL)) {
-          <img [src]="editando ? vistaPreviaFoto : obtenerUrlFoto(empleado.Foto_URL)" [alt]="'Foto de ' + empleado.Full_Name">
-        } @else {
-          <span>{{ empleado.Full_Name.slice(0, 2).toUpperCase() }}</span>
-        }
-        @if (editando) { <b>+</b> }
-      </label>
       @if (editando) {
-        <input id="perfil-foto-input" class="foto-input" type="file" accept="image/jpeg,image/png" (change)="seleccionarFoto($event)">
+        <button type="button" class="profile-photo editable" (click)="abrirSelectorFoto(fotoInput)" [disabled]="guardandoEdicion" [attr.aria-label]="'Cambiar foto de ' + empleado.Full_Name" title="Cambiar foto de perfil">
+          @if (vistaPreviaFoto || empleado.Foto_URL) {
+            <img [src]="vistaPreviaFoto || obtenerUrlFoto(empleado.Foto_URL)" [alt]="'Foto de ' + empleado.Full_Name">
+          } @else {
+            <span>{{ empleado.Full_Name.slice(0, 2).toUpperCase() }}</span>
+          }
+          <b aria-hidden="true">+</b>
+        </button>
+        <input #fotoInput class="foto-input" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" (change)="seleccionarFoto($event)" [attr.aria-label]="'Seleccionar foto de ' + empleado.Full_Name">
+      } @else {
+        <div class="profile-photo">
+          @if (empleado.Foto_URL) {
+            <img [src]="obtenerUrlFoto(empleado.Foto_URL)" [alt]="'Foto de ' + empleado.Full_Name">
+          } @else {
+            <span>{{ empleado.Full_Name.slice(0, 2).toUpperCase() }}</span>
+          }
+        </div>
       }
       <div class="detail-heading">
         <small>Payroll {{ empleado.Payroll }}</small>
@@ -56,11 +64,13 @@
           <div><small>Área</small><strong>{{ empleado.Area || '—' }}</strong></div>
           <div><small>Puesto</small><strong>{{ empleado.Position || '—' }}</strong></div>
           <div><small>OUnit</small><strong>{{ empleado.OUnit || '—' }}</strong></div>
+          <div><small>User Name</small><strong>{{ empleado.User_Name || '—' }}</strong></div>
           <div><small>Manager</small><strong>{{ empleado.Manager || '—' }}</strong></div>
           <div><small>CC</small><strong>{{ empleado.CC || '—' }}</strong></div>
+          <div><small>Estado</small><strong>{{ empleado.Estado ? 'Activo' : 'Inactivo' }}</strong></div>
         </div>
         <div class="actions">
-          <button type="button" class="btn-secondary" (click)="iniciarEdicion()">
+          <button type="button" class="btn-primary" (click)="iniciarEdicion()">
             <ng-icon name="aspectsEdit" size="1.25em" aria-hidden="true"></ng-icon>
             <span>Editar</span>
           </button>
@@ -82,7 +92,23 @@
           </button>
         </div>
       } @else {
-        <form class="detail-grid edit-grid" [formGroup]="edicionForm" (ngSubmit)="guardarEdicion()">
+        <form class="detail-grid edit-grid" [formGroup]="edicionForm" (ngSubmit)="guardarempleado()">
+          <label>Nombre<input type="text" formControlName="Full_Name" readonly></label>
+          <label>User Name<input type="text" formControlName="User_Name" readonly></label>
+          <label>Departamento
+            <select formControlName="Departament" (change)="cambiarDepartamento($event)">
+              <option value="">Sin departamento</option>
+              @for (departamento of departamentos; track departamento.Id) {
+                <option [value]="departamento.Nombre_Departamento">{{ departamento.Nombre_Departamento }}</option>
+              }
+            </select>
+          </label>
+          <label>Manager del empleado<input type="text" formControlName="Manager" maxlength="50" placeholder="Responsable del departamento (editable)"></label>
+          <label>Área<input type="text" formControlName="Area" readonly></label>
+          <label>Puesto<input type="text" formControlName="Position" readonly></label>
+          <label>Org Unit<input type="text" formControlName="OUnit" readonly></label>
+          <label>CC<input type="number" formControlName="CC" readonly></label>
+
           <label>
             <small>Correo</small>
             <input type="email" formControlName="Correo">
@@ -95,8 +121,8 @@
             </select>
           </label>
           <div class="actions wide">
-            <button type="submit" class="btn-primary" (click)="guardarEdicion()">Guardar cambios</button>
-            <button type="button" class="btn-secondary" (click)="cancelarEdicion()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="guardandoEdicion" (click)="guardarempleado()">{{ guardandoEdicion ? 'Guardando…' : 'Guardar cambios' }}</button>
+            <button type="button" class="btn-secondary" [disabled]="guardandoEdicion" (click)="cancelarEdicion()">Cancelar</button>
           </div>
         </form>
       }
@@ -104,6 +130,31 @@
 
     <section class="equipment-content">
       <div class="section-heading"><h2>Equipos por empleado</h2><span>{{ totalEquiposDelEmpleado() }}</span></div>
+      @if (equiposPrestados().length) {
+        <div class="section-heading section-spaced"><h2>Equipos prestados</h2><span>{{ equiposPrestados().length }}</span></div>
+        <div class="equipment-list">
+          @for (equipo of equiposPrestados(); track equipo.Service_Tag) {
+            <article class="equipment-row">
+              <button type="button" class="equipment-main" (click)="abrirDetalleEquipo(equipo.Service_Tag)">
+                <span class="equipment-icon">▣</span>
+                <span>
+                  <strong>{{ equipo.Marca }} {{ equipo.Modelo }}</strong>
+                  <small>{{ equipo.Service_Tag }} · {{ equipo.Tipo_Equipo }}</small>
+                  @if (resumenCarta(equipo.Service_Tag); as cartaEquipo) {
+                    <app-carta-resumen-personas [carta]="cartaEquipo" [payroll]="empleado.Payroll" />
+                  } @else { <span [class]="claseEstadoCarta(equipo.Service_Tag)">{{ etiquetaEstadoCarta(equipo.Service_Tag) }}</span> }
+                </span>
+              </button>
+              <div class="equipment-meta">
+                <span class="loaned-label">Prestado</span>
+                <button type="button" class="btn-secondary compact" [disabled]="devolviendoPrestamos.has(equipo.Service_Tag)" (click)="devolverPrestamo(equipo)">
+                  {{ devolviendoPrestamos.has(equipo.Service_Tag) ? 'Devolviendo…' : 'Devolver a stock' }}
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
       @if (!equiposGenerales().length) {
         <p class="state-message">Este empleado no tiene equipos generales asignados.</p>
       } @else {
@@ -115,7 +166,9 @@
                 <span>
                   <strong>{{ equipo.Marca }} {{ equipo.Modelo }}</strong>
                   <small>{{ equipo.Service_Tag }} · {{ equipo.Tipo_Equipo }}</small>
-                  <span [class]="claseEstadoCarta(equipo.Service_Tag)">{{ etiquetaEstadoCarta(equipo.Service_Tag) }}</span>
+                  @if (resumenCarta(equipo.Service_Tag); as cartaEquipo) {
+              <app-carta-resumen-personas [carta]="cartaEquipo" [payroll]="empleado.Payroll" />
+            } @else { <span [class]="claseEstadoCarta(equipo.Service_Tag)">{{ etiquetaEstadoCarta(equipo.Service_Tag) }}</span> }
                   @if (personasCompartidasDeEquipo(equipo.Service_Tag).length) {
                     <small>Compartido con: {{ nombresCompartidosDeEquipo(equipo.Service_Tag) }}</small>
                   }
@@ -141,7 +194,9 @@
             <article class="equipment-row">
               <button type="button" class="equipment-main" (click)="abrirDetalleEquipo(equipo.Service_Tag)">
                 <span class="equipment-icon">☎</span>
-                <span><strong>{{ equipo.Marca }} {{ equipo.Modelo }}</strong><small>{{ equipo.Service_Tag }} · {{ equipo.Tipo_Equipo }}</small><span [class]="claseEstadoCarta(equipo.Service_Tag)">{{ etiquetaEstadoCarta(equipo.Service_Tag) }}</span></span>
+                <span><strong>{{ equipo.Marca }} {{ equipo.Modelo }}</strong><small>{{ equipo.Service_Tag }} · {{ equipo.Tipo_Equipo }}</small>@if (resumenCarta(equipo.Service_Tag); as cartaEquipo) {
+              <app-carta-resumen-personas [carta]="cartaEquipo" [payroll]="empleado.Payroll" />
+            } @else { <span [class]="claseEstadoCarta(equipo.Service_Tag)">{{ etiquetaEstadoCarta(equipo.Service_Tag) }}</span> }</span>
               </button>
               <div class="equipment-meta"><button type="button" class="btn-secondary compact" (click)="abrirReasignacion(equipo)">Reasignar</button></div>
             </article>
@@ -162,7 +217,7 @@
                   <strong>{{ equipo.brand_model }}</strong>
                   <small>{{ equipo.service_tag }} · {{ equipo.device_type }}</small>
                   <span class="shared-label">Compartido</span>
-                  <small>Comparte este equipo con {{ equipo.nombre_titular }} (Payroll {{ equipo.payroll_titular }})</small>
+                  <app-carta-resumen-personas [carta]="resumenCarta(equipo.service_tag)" [payroll]="empleado.Payroll" />
                 </span>
               </span>
               <span class="status">Ver equipo →</span>

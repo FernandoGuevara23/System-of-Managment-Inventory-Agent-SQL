@@ -14,6 +14,7 @@
 
 .report-page {
   width: min(100%, var(--page-width));
+  max-width: 100%;
   min-height: 100vh;
   margin: 0 auto;
   background:
@@ -167,6 +168,7 @@
   border-radius: 14px;
   background: #fff;
   padding: 17px;
+  box-shadow: 0 5px 18px rgb(16 33 62 / 5%);
 }
 
 .panel-heading {
@@ -262,7 +264,7 @@
   grid-template-columns: 58px minmax(130px, 180px) minmax(120px, 1fr) 62px auto;
   align-items: center;
   gap: 11px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: #fff;
   padding: 10px 11px;
@@ -308,7 +310,7 @@
 
 .order-info span {
   margin-top: 3px;
-  color: #eff1f3;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -324,9 +326,68 @@
   display: grid;
   justify-items: center;
   gap: 1px;
-  border-left: 1px solid #edf2f7;
+  border-left: 1px solid var(--border);
   padding-left: 10px;
   text-align: center;
+}
+
+:host-context(html[data-theme="dark"]) {
+  --ink: #e2e8f0;
+  --muted: #b7c4d5;
+  --border: #34445d;
+  --accent: #70c4a0;
+  --accent-dark: #8bd5b2;
+}
+
+:host-context(html[data-theme="dark"]) .report-page {
+  background: radial-gradient(ellipse at 96% 0, rgb(112 196 160 / 7%), transparent 34%), #0f172a;
+}
+
+:host-context(html[data-theme="dark"]) .metric,
+:host-context(html[data-theme="dark"]) .table-panel,
+:host-context(html[data-theme="dark"]) .order-row,
+:host-context(html[data-theme="dark"]) .order-modal,
+:host-context(html[data-theme="dark"]) .device-row {
+  border-color: #34445d !important;
+  background: #172337 !important;
+  color: #e2e8f0 !important;
+}
+
+:host-context(html[data-theme="dark"]) .metric-icon,
+:host-context(html[data-theme="dark"]) .metric-orders .metric-icon,
+:host-context(html[data-theme="dark"]) .order-number,
+:host-context(html[data-theme="dark"]) .devices-title span {
+  border-color: #35634f !important;
+  background: #1d3b34 !important;
+  color: #8bd5b2 !important;
+}
+
+:host-context(html[data-theme="dark"]) .back-button,
+:host-context(html[data-theme="dark"]) .button-secondary,
+:host-context(html[data-theme="dark"]) .close-button {
+  border-color: #465873 !important;
+  background: #1b2b3e !important;
+  color: #d5e0ee !important;
+}
+
+:host-context(html[data-theme="dark"]) .search-field input,
+:host-context(html[data-theme="dark"]) .date-filter select {
+  border-color: #465873 !important;
+  background: #111c2e !important;
+  color: #e2e8f0 !important;
+}
+
+:host-context(html[data-theme="dark"]) .order-meta > div,
+:host-context(html[data-theme="dark"]) .empty-state {
+  border-color: #465873 !important;
+  background: #1b2b3e !important;
+  color: #b7c4d5 !important;
+}
+
+:host-context(html[data-theme="dark"]) .order-comment,
+:host-context(html[data-theme="dark"]) .order-info span,
+:host-context(html[data-theme="dark"]) .device-row span {
+  color: #b7c4d5 !important;
 }
 
 .order-total strong {
@@ -851,4 +912,9 @@
 
 .order-modal .device-row small {
   font-size: 9px;
+}
+
+@media (max-width: 680px) {
+  .report-header h1 { overflow-wrap: anywhere; }
+  .table-panel { padding: 14px; }
 }

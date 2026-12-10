@@ -2,6 +2,7 @@ namespace TRG2._0_VNET.Services;
 
 public sealed class EmpleadoPhotos(IWebHostEnvironment environment, IConfiguration config)
 {
+    public const long MaxFileBytes = 5 * 1024 * 1024;
     private string Resolve(string path) => Path.GetFullPath(path, environment.ContentRootPath);
     private string Folder => Resolve(config["Empleados:PhotoFolder"] ?? "uploads/empleados");
     private static bool IsName(string name) => !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name)
@@ -12,8 +13,24 @@ public sealed class EmpleadoPhotos(IWebHostEnvironment environment, IConfigurati
     {
         if (file is null || string.IsNullOrEmpty(file.FileName)) return null;
         if (!Allowed(file.FileName)) throw new EmpleadoValidationException("La foto debe ser JPG, JPEG o PNG");
+        if (file.Length is <= 0 or > MaxFileBytes) throw new EmpleadoValidationException("La foto no debe superar 5 MB.");
 
-        var name = Guid.NewGuid().ToString("N") + Path.GetExtension(file.FileName).ToLowerInvariant();
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        var expectedContentType = extension == ".png" ? "image/png" : "image/jpeg";
+        if (!string.IsNullOrWhiteSpace(file.ContentType) && !file.ContentType.Equals(expectedContentType, StringComparison.OrdinalIgnoreCase))
+            throw new EmpleadoValidationException("El contenido de la foto no coincide con su formato.");
+
+        await using (var input = file.OpenReadStream())
+        {
+            var header = new byte[8];
+            var bytesRead = await input.ReadAsync(header, ct);
+            var isPng = bytesRead >= 8 && header.AsSpan().SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+            var isJpeg = bytesRead >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+            if (extension == ".png" ? !isPng : !isJpeg)
+                throw new EmpleadoValidationException("El archivo no contiene una imagen PNG o JPG válida.");
+        }
+
+        var name = Guid.NewGuid().ToString("N") + extension;
         Directory.CreateDirectory(Folder);
         var path = Path.Combine(Folder, name);
         try

@@ -9,7 +9,7 @@ public sealed class DonacionException(string message) : Exception(message);
 
 public sealed class DonacionService(InventarioDbContext db, EquiposService equipos)
 {
-    private static readonly string[] Outside = ["inactivo", "scrap", "donacion", "donación", "donado", "reciclado", "produccion", "producción", "venta", "ventas"];
+    private static readonly string[] Outside = ["inactivo", "scrap", "donacion", "donación", "donado", "reciclado", "produccion", "producción", "venta", "ventas", "prestado"];
     public static string Text(JsonNode? value) => value?.ToString().Trim() ?? "";
     public static string[] Tags(JsonObject payload)
     {
@@ -47,7 +47,12 @@ public sealed class DonacionService(InventarioDbContext db, EquiposService equip
         try { data = JsonNode.Parse(entry.Datos_Equipo ?? "{}") as JsonObject; } catch (JsonException) { data = null; }
         return data is { Count: > 0 } ? data : e != null ? await History(e) : new JsonObject();
     }
-    public async Task<object[]> Available() => await equipos.Dtos(await equipos.Query.Where(e => !Outside.Contains(e.Estado.Trim().ToLower())).OrderBy(e => e.Service_Tag).ToListAsync());
+    public async Task<object[]> Available()
+    {
+        var rows = await equipos.Query.Where(e => !Outside.Contains(e.Estado.Trim().ToLower())).OrderBy(e => e.Service_Tag).ToListAsync();
+        var loaned = await equipos.LoanedTags(rows.Select(e => e.Service_Tag));
+        return await equipos.Dtos(rows.Where(e => !loaned.Contains(e.Service_Tag)));
+    }
     public async Task<List<Donacione>> PendingEntries()
     {
         var entries = await db.Donaciones.AsNoTracking().Where(s => s.Accion == "ENVIO_A_DONACION" || s.Accion == "ENVIADO_A_DONACION").OrderByDescending(s => s.Fecha).ThenByDescending(s => s.id).ToListAsync();
@@ -77,8 +82,9 @@ public sealed class DonacionService(InventarioDbContext db, EquiposService equip
         if (missing.Length > 0) throw new DonacionException("No se encontraron los equipos: " + string.Join(", ", missing));
         foreach (var e in rows)
         {
+            if (await equipos.IsLoaned(e.Service_Tag)) throw new DonacionException($"El equipo {e.Service_Tag} está prestado y debe devolverse antes de enviarlo a Donación");
             if (Outside.Contains(e.Estado.Trim().ToLowerInvariant())) throw new DonacionException($"El equipo {e.Service_Tag} ya está inactivo o en disposición final");
-            if ((await db.Telefonos.FindAsync(e.Service_Tag))?.Estado.Trim().ToLowerInvariant() == "activa") throw new DonacionException($"No se puede enviar el equipo {e.Service_Tag} a Donación: tiene una línea telefónica Activa. Suspende la línea antes de continuar.");
+            if (EquiposService.HasActiveLine(await db.Telefonos.FindAsync(e.Service_Tag))) throw new DonacionException($"No se puede enviar el equipo {e.Service_Tag} a Donación: tiene una línea telefónica Activa. Suspende la línea antes de continuar.");
             if (await Pending(e.Service_Tag) != null) throw new DonacionException($"El equipo {e.Service_Tag} ya tiene un proceso de Donación pendiente");
             await CheckScrap(e.Service_Tag);
         }
@@ -89,16 +95,16 @@ public sealed class DonacionService(InventarioDbContext db, EquiposService equip
             {
                 card.estado = "CERRADA";
                 var host = string.IsNullOrEmpty(e.Hostname) ? card.hostname : e.Hostname;
-                var detail = $"Administrador:{actor ?? "Sistema"} Cerró Carta {(card.tipo_carta == "COMPARTIDA" ? "Compartida" : "Individual")} - Service tag: {e.Service_Tag} - Hostname: {host ?? "Sin hostname"}";
+                var detail = $"Cerró Carta {(card.tipo_carta == "COMPARTIDA" ? "Compartida" : "Individual")} - Service tag: {e.Service_Tag} - Hostname: {host ?? "Sin hostname"}";
                 if (e.Payroll != null) detail += $" - Payroll anterior: {e.Payroll}";
                 detail += " - Motivo: Equipo enviado a Donación";
-                db.Movimientos_Equipos.Add(new Movimientos_Equipo { Service_Tag = e.Service_Tag, Hostname = host, Accion = "CARTA_CERRADA", Detalle = detail, Payroll_Anterior = e.Payroll, Usuario = actor, Fecha = DateTime.UtcNow });
+                db.Movimientos_Equipos.Add(new Movimientos_Equipo { Modulo = ModulosHistorial.Cartas, Service_Tag = e.Service_Tag, Hostname = host, Accion = "CARTA_CERRADA", Detalle = detail, Payroll_Anterior = e.Payroll, Usuario = actor, Fecha = DateTime.UtcNow });
             }
             var snapshot = await History(e);
             snapshot["Trace"] = $"{DateTime.UtcNow:dd-MM-yyyy} - Donacion:{e.Service_Tag}";
             var entry = new Donacione { Service_Tag = e.Service_Tag, Hostname = e.Hostname, Datos_Equipo = snapshot.ToJsonString(), Accion = "ENVIO_A_DONACION", Detalle = "Pendiente de liberación", Payroll_Anterior = e.Payroll, Nombre_Empleado_Anterior = e.PayrollNavigation?.Full_Name, Usuario = actor, Fecha = DateTime.UtcNow };
             db.Donaciones.Add(entry); result.Add(entry);
-            equipos.Movement(e, "ENVIO_A_DONACION", $"Envio a Donación |Hostname: {e.Hostname ?? "None"} | Empleado anterior: {e.PayrollNavigation?.Full_Name ?? "Sin asignar"} | Payroll anterior: {e.Payroll?.ToString() ?? "Sin payroll"}", e.Payroll, null, actor);
+            equipos.Movement(e, "ENVIO_A_DONACION", $"Envio a Donación |Hostname: {e.Hostname ?? "None"} | Empleado anterior: {e.PayrollNavigation?.Full_Name ?? "Sin asignar"} | Payroll anterior: {e.Payroll?.ToString() ?? "Sin payroll"}", e.Payroll, null, actor, ModulosHistorial.Donaciones);
             db.Equipos.Remove(e);
         }
         await db.SaveChangesAsync();
@@ -126,7 +132,7 @@ public sealed class DonacionService(InventarioDbContext db, EquiposService equip
             var released = new Equipos_liberado { Service_Tag = tag, Hostname = host, MAC = V("MAC"), Accion = "LIBERACION", Detalle = detail, Payroll_Anterior = entry.Payroll_Anterior, Nombre_Empleado_Anterior = entry.Nombre_Empleado_Anterior, Tipo_Liberacion = "DONACION", Marca = V("Marca"), Modelo = V("Modelo"), IMEI = V("IMEI"), Tipo_Equipo = V("Tipo_Equipo"), MQ_Asset = V("MQ_Asset"), Location = V("Location"), Numero_Telefono = V("Numero_Telefono"), Account = V("Account"), Apple_ID = V("Apple_ID"), Total_cuenta = snapshot["Total_cuenta"]?.GetValue<decimal>(), Estado_Telefono = V("Estado_Telefono"), Fecha_Liberacion = now, Fecha = now };
             db.Equipos_liberados.Add(released); result.Add(released);
             db.Donaciones.Add(new Donacione { Service_Tag = tag, Hostname = host, Datos_Equipo = snapshot.ToJsonString(), Accion = "ENVIADO_A_DONACION", Detalle = detail, Payroll_Anterior = entry.Payroll_Anterior, Nombre_Empleado_Anterior = entry.Nombre_Empleado_Anterior, Usuario = actor, Fecha_Liberacion = now, Fecha = now });
-            db.Movimientos_Equipos.Add(new Movimientos_Equipo { Service_Tag = tag, Hostname = host, Accion = "ENVIADO_A_DONACION", Detalle = $"Hostname: {host ?? "None"} | Motivo: {detail} | Empleado anterior: {entry.Nombre_Empleado_Anterior ?? "Sin asignar"} | Payroll anterior: {entry.Payroll_Anterior?.ToString() ?? "Sin payroll"}", Payroll_Anterior = entry.Payroll_Anterior, Usuario = actor, Fecha = now });
+            db.Movimientos_Equipos.Add(new Movimientos_Equipo { Modulo = ModulosHistorial.Donaciones, Service_Tag = tag, Hostname = host, Accion = "ENVIADO_A_DONACION", Detalle = $"Hostname: {host ?? "None"} | Motivo: {detail} | Empleado anterior: {entry.Nombre_Empleado_Anterior ?? "Sin asignar"} | Payroll anterior: {entry.Payroll_Anterior?.ToString() ?? "Sin payroll"}", Payroll_Anterior = entry.Payroll_Anterior, Usuario = actor, Fecha = now });
         }
         await db.SaveChangesAsync(); await transaction.CommitAsync();
         return result;

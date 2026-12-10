@@ -11,6 +11,9 @@ namespace TRG2._0_VNET;
 
 public static class ApplicationSetup
 {
+    private static bool RequireHttps(IConfiguration configuration, IHostEnvironment environment) =>
+        configuration.GetValue<bool?>("Authentication:RequireHttps") ?? !environment.IsDevelopment();
+
     public static void AddApplication(WebApplicationBuilder builder)
     {
         builder.Services.AddControllers().AddApplicationPart(typeof(UsuariosController).Assembly)
@@ -23,11 +26,19 @@ public static class ApplicationSetup
         builder.Services.AddDbContext<InventarioDbContext>(options => options.UseSqlServer(connectionString));
         builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         builder.Services.AddScoped<CatalogosService>();
+        builder.Services.AddSingleton<ModelosTiposVisibilidadStore>();
         builder.Services.AddScoped<EmpleadosService>();
         builder.Services.AddScoped<EquiposService>();
         builder.Services.AddScoped<EquiposLiberadosService>();
         builder.Services.AddScoped<LineasService>();
         builder.Services.AddScoped<CartasService>();
+        builder.Services.AddSingleton<NotificacionesDescartadasStore>();
+        builder.Services.AddSingleton<AvisosEventosStore>();
+        builder.Services.AddSingleton<RuntimeApplicationSettings>();
+        builder.Services.AddSingleton<SignedCartaFiles>();
+        builder.Services.AddSingleton<SignatureFolderMonitor>();
+        builder.Services.AddSingleton<CartaFolderBrowser>();
+        builder.Services.AddHostedService<SignatureFolderMonitor>(sp => sp.GetRequiredService<SignatureFolderMonitor>());
         builder.Services.AddScoped<ScrapService>();
         builder.Services.AddScoped<DonacionService>();
         builder.Services.AddScoped<ProduccionService>();
@@ -53,11 +64,17 @@ public static class ApplicationSetup
             options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
-            options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.None : CookieSecurePolicy.Always;
-            options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
-            options.SlidingExpiration = true;
+            options.Cookie.SecurePolicy = RequireHttps(builder.Configuration, builder.Environment)
+                ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+            options.SlidingExpiration = false;
   
-            options.Events.OnValidatePrincipal = context => { context.ShouldRenew = true; return Task.CompletedTask; };
+       
+            options.Events.OnValidatePrincipal = context => {
+                context.ShouldRenew = context.Request.Path.Equals(new PathString("/api/usuarios/session"))
+                    && context.Request.Headers["X-User-Activity"] == "true";
+                return Task.CompletedTask;
+            };
             options.Events.OnRedirectToLogin = context =>
             {
                 context.Response.StatusCode = 401;
@@ -81,6 +98,7 @@ public static class ApplicationSetup
 
     public static void UseApplication(WebApplication app)
     {
+        if (RequireHttps(app.Configuration, app.Environment)) app.UseHttpsRedirection();
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.Use(async (context, next) =>
@@ -101,7 +119,6 @@ public static class ApplicationSetup
             await response.WriteAsJsonAsync(new { success = false, error = response.StatusCode == 404
                 ? "Recurso no encontrado" : "La solicitud no pudo procesarse." });
         });
-        if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
         app.UseRouting();
         app.UseCors();
         app.UseAuthentication();

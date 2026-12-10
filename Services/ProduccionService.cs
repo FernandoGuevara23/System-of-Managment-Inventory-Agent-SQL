@@ -9,7 +9,7 @@ public sealed class ProduccionException(string message) : Exception(message);
 
 public sealed class ProduccionService(InventarioDbContext db, EquiposService equipos)
 {
-    private static readonly string[] Outside = ["inactivo", "scrap", "donacion", "donación", "donado", "reciclado", "produccion", "producción", "venta", "ventas"];
+    private static readonly string[] Outside = ["inactivo", "scrap", "donacion", "donación", "donado", "reciclado", "produccion", "producción", "venta", "ventas", "prestado"];
 
     public static string Text(JsonNode? value) => value?.ToString().Trim() ?? "";
 
@@ -74,9 +74,13 @@ public sealed class ProduccionService(InventarioDbContext db, EquiposService equ
         return data is { Count: > 0 } ? data : equipo != null ? await History(equipo) : new JsonObject();
     }
 
-    public async Task<object[]> Available() => await equipos.Dtos(await equipos.Query
-        .Where(equipo => !Outside.Contains(equipo.Estado.Trim().ToLower()))
-        .OrderBy(equipo => equipo.Service_Tag).ToListAsync());
+    public async Task<object[]> Available()
+    {
+        var rows = await equipos.Query.Where(equipo => !Outside.Contains(equipo.Estado.Trim().ToLower()))
+            .OrderBy(equipo => equipo.Service_Tag).ToListAsync();
+        var loaned = await equipos.LoanedTags(rows.Select(equipo => equipo.Service_Tag));
+        return await equipos.Dtos(rows.Where(equipo => !loaned.Contains(equipo.Service_Tag)));
+    }
 
     public async Task<List<Produccion>> PendingEntries()
     {
@@ -131,9 +135,11 @@ public sealed class ProduccionService(InventarioDbContext db, EquiposService equ
         if (missing.Length > 0) throw new ProduccionException("No se encontraron los equipos: " + string.Join(", ", missing));
         foreach (var equipo in rows)
         {
+            if (await equipos.IsLoaned(equipo.Service_Tag))
+                throw new ProduccionException($"El equipo {equipo.Service_Tag} está prestado y debe devolverse antes de enviarlo a Producción");
             if (Outside.Contains(equipo.Estado.Trim().ToLowerInvariant()))
                 throw new ProduccionException($"El equipo {equipo.Service_Tag} ya está inactivo o en disposición final");
-            if ((await db.Telefonos.FindAsync(equipo.Service_Tag))?.Estado.Trim().ToLowerInvariant() == "activa")
+            if (EquiposService.HasActiveLine(await db.Telefonos.FindAsync(equipo.Service_Tag)))
                 throw new ProduccionException($"No se puede enviar el equipo {equipo.Service_Tag} a Producción: tiene una línea telefónica Activa. Suspende la línea antes de continuar.");
             if (await Pending(equipo.Service_Tag) != null)
                 throw new ProduccionException($"El equipo {equipo.Service_Tag} ya tiene un proceso de Producción pendiente");
@@ -149,11 +155,12 @@ public sealed class ProduccionService(InventarioDbContext db, EquiposService equ
             {
                 card.estado = "CERRADA";
                 var host = string.IsNullOrEmpty(equipo.Hostname) ? card.hostname : equipo.Hostname;
-                var detail = $"Administrador:{actor ?? "Sistema"} Cerró Carta {(card.tipo_carta == "COMPARTIDA" ? "Compartida" : "Individual")} - Service tag: {equipo.Service_Tag} - Hostname: {host ?? "Sin hostname"}";
+                var detail = $"Cerró Carta {(card.tipo_carta == "COMPARTIDA" ? "Compartida" : "Individual")} - Service tag: {equipo.Service_Tag} - Hostname: {host ?? "Sin hostname"}";
                 if (equipo.Payroll != null) detail += $" - Payroll anterior: {equipo.Payroll}";
                 detail += " - Motivo: Equipo enviado a Producción";
                 db.Movimientos_Equipos.Add(new Movimientos_Equipo
                 {
+                    Modulo = ModulosHistorial.Cartas,
                     Service_Tag = equipo.Service_Tag,
                     Hostname = host,
                     Accion = "CARTA_CERRADA",
@@ -181,7 +188,7 @@ public sealed class ProduccionService(InventarioDbContext db, EquiposService equ
             result.Add(entry);
             equipos.Movement(equipo, "ENVIO_A_PRODUCCION",
                 $"Envio a Producción |Hostname: {equipo.Hostname ?? "None"} | Empleado anterior: {equipo.PayrollNavigation?.Full_Name ?? "Sin asignar"} | Payroll anterior: {equipo.Payroll?.ToString() ?? "Sin payroll"}",
-                equipo.Payroll, null, actor);
+                equipo.Payroll, null, actor, ModulosHistorial.Produccion);
             db.Equipos.Remove(equipo);
         }
         await db.SaveChangesAsync();
@@ -250,6 +257,7 @@ public sealed class ProduccionService(InventarioDbContext db, EquiposService equ
             });
             db.Movimientos_Equipos.Add(new Movimientos_Equipo
             {
+                Modulo = ModulosHistorial.Produccion,
                 Service_Tag = tag,
                 Hostname = host,
                 Accion = "ENVIADO_A_PRODUCCION",

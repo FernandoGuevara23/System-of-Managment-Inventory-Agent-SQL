@@ -5,10 +5,14 @@ export interface Linea {
   Total_cuenta: number | null;
   Estado: 'Activa' | 'Suspendida' | 'Sin equipo';
   Estado_Linea: 'Activa' | 'Suspendida';
+  Marca?: string | null;
+  Modelo?: string | null;
   Usuario: string | null;
+  Foto_URL?: string | null;
   Payroll: number | null;
   CC: number | null;
   Equipo_En_Inventario: boolean;
+  Equipo_Registrado?: boolean;
 }
 
 export interface LineaPayload {
@@ -55,6 +59,8 @@ export interface ReporteLineas {
   Service_Tag: string;
   Numero_Telefono: string | null;
   Account: string | null;
+  Apple_ID?: string | null;
+  Contraseña_Apple?: string | null;
   Total_cuenta: number | null;
   Estado: 'Activa' | 'Suspendida' | 'Sin equipo';
   Usuario: string | null;

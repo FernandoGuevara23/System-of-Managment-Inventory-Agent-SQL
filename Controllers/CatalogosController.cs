@@ -33,6 +33,17 @@ public sealed class CatalogosController(CatalogosService service) : ControllerBa
     [HttpPut("{id:int:min(0)}")]
     public async Task<IActionResult> Update(string catalog, int id, [FromBody] JsonElement body) => Respond(await service.UpdateAsync(Kind(catalog), id, body));
 
+    [HttpPut("{id:int:min(0)}/modelos")]
+    public async Task<IActionResult> SetModelsVisibility(string catalog, int id, [FromBody] JsonElement body, CancellationToken cancellationToken)
+    {
+        if (Kind(catalog) != Catalogo.Tipos)
+            return NotFound(new { success = false, error = "Recurso no encontrado" });
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("mostrar", out var value)
+            || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            return BadRequest(new { success = false, error = "Indica si el tipo debe mostrarse en Modelos." });
+        return Respond(await service.SetModelsVisibilityAsync(id, value.GetBoolean(), cancellationToken));
+    }
+
     [HttpDelete("{id:int:min(0)}")]
     public async Task<IActionResult> Delete(string catalog, int id)
     {
@@ -40,6 +51,16 @@ public sealed class CatalogosController(CatalogosService service) : ControllerBa
         var result = await service.DeleteAsync(kind, id);
         if (result.Error is not null) return Respond(result);
         return kind == Catalogo.Proyectos ? Ok(new { success = true }) : Ok(new { success = true,
-            message = kind == Catalogo.Departamentos ? "Departamento eliminado correctamente" : "Tipo de equipo eliminado correctamente" });
+            message = kind == Catalogo.Departamentos ? "Departamento eliminado. Sus empleados quedaron sin departamento ni manager." : "Tipo de equipo eliminado correctamente" });
     }
+
+    [HttpPut("manager")]
+    public async Task<IActionResult> RenameManager(string catalog, [FromBody] JsonElement body) => Kind(catalog) == Catalogo.Departamentos
+        ? Respond(await service.RenameManagerAsync(body))
+        : NotFound(new { success = false, error = "Recurso no encontrado" });
+
+    [HttpPost("manager/eliminar")]
+    public async Task<IActionResult> RemoveManager(string catalog, [FromBody] JsonElement body) => Kind(catalog) == Catalogo.Departamentos
+        ? Respond(await service.RemoveManagerAsync(body))
+        : NotFound(new { success = false, error = "Recurso no encontrado" });
 }

@@ -1,11 +1,13 @@
 import { CommonModule, Location } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, Output, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { EquipoTelefono, Linea, LineaPayload } from '../../../../models/linea.model';
 import { MovimientoEquipo } from '../../../../models/equipos.model';
 import { Empleado } from '../../../../models/empleados.model';
-import { LineasService, ResultadoCargaLineas } from '../../../../services/lineas.service';
+import { LineasImportacionComponent } from '../../../../shared/components/lineas-importacion/lineas-importacion.component';
+import { LineasService } from '../../../../services/lineas.service';
 import { ReportesService } from '../../../../services/reportes.service';
 import { EquiposService } from '../../../../services/equipos.service';
 import { EmpleadosService } from '../../../../services/empleados.service';
@@ -16,17 +18,32 @@ import { phosphorPhoneCallBold } from '@ng-icons/phosphor-icons/bold';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
 import type { AlertType } from '../../../../shared/components/alert/alert.component';
 import { DialogService } from '../../../../shared/services/dialog.service';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 
 @Component({
   selector: 'app-lineas',
+  host: { '[class.dashboard-action]': '!!accionDashboard' },
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent],
+  imports: [LineasImportacionComponent, CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent, SearchClearDirective],
   viewProviders: [provideIcons({ phosphorPhoneCallBold })],
   templateUrl: './lineas.component.html',
-  styleUrl: './lineas.component.css'
+  styleUrls: ['./lineas.component.css', '../../../../shared/styles/dashboard-action.css']
 })
 export class LineasComponent implements OnInit {
-  readonly avisoEquipoFueraInventario = 'El equipo ya no está en el inventario. Realiza un cambio de línea del equipo para reasignar.';
+  @Input() accionDashboard = '';
+  @Input() registroDashboard = '';
+  @Output() guardadoDashboard = new EventEmitter<string>();
+  @Output() cancelarDashboard = new EventEmitter<void>();
+  private readonly destroyRef = inject(DestroyRef);
+  cargandoDashboard = false;
+  transfiriendoDashboard = false;
+  get ocupadoDashboard(): boolean { return this.guardando || this.transfiriendoDashboard; }
+  private destinoAcceso = inject(ActivatedRoute).snapshot.queryParamMap.get('target');
+  accionAcceso = inject(ActivatedRoute).snapshot.queryParamMap.get('accion') ?? '';
+
+  paginaActual = 1;
+  readonly lineasPorPagina = 100;
+  readonly avisoEquipoFueraInventario = 'El equipo asociado no está disponible en inventario. Puedes editar los datos de la línea, pero para vincularla o asignar el equipo debe estar disponible en inventario.';
   lineas: Linea[] = [];
   busquedaControl = new FormControl('');
   estadoFiltro: 'Todas' | 'Activa' | 'Suspendida' | 'Sin equipo' = 'Todas';
@@ -34,9 +51,8 @@ export class LineasComponent implements OnInit {
   editando: Linea | null = null;
   cargando = false;
   guardando = false;
-  cargandoExcel = false;
-  resultadoImportacion: ResultadoCargaLineas | null = null;
   generandoReporte = false;
+  formatoCalculo: 'pdf' | 'excel' | null = null;
   error = '';
   mensaje = '';
   tipoMensaje: AlertType = 'success';
@@ -54,6 +70,7 @@ export class LineasComponent implements OnInit {
   equiposDestino: EquipoTelefono[] = [];
   equipoDestino: EquipoTelefono | null = null;
   lineaSeleccionada: Linea | null = null;
+  fotosEmpleadoNoDisponibles = new Set<number>();
   pestanaLinea: 'detalle' | 'trace' = 'detalle';
   editandoEnSlide = false;
   historialLinea: MovimientoEquipo[] = [];
@@ -62,8 +79,21 @@ export class LineasComponent implements OnInit {
   empleados: Empleado[] = [];
   busquedaEmpleado = '';
   empleadoSeleccionado: number | null = null;
+  equipoSeleccionadoParaVincular: EquipoTelefono | null = null;
   asignando = false;
   buscandoCambio = false;
+
+  obtenerUrlFotoEmpleado(fotoUrl?: string | null): string {
+    if (!fotoUrl) return '';
+    const rutaFoto = fotoUrl.indexOf('/api/empleados/fotos/');
+    return rutaFoto >= 0 ? fotoUrl.slice(rutaFoto) : fotoUrl;
+  }
+
+  marcarFotoEmpleadoNoDisponible(payroll: number | null): void {
+    if (payroll === null) return;
+    this.fotosEmpleadoNoDisponibles.add(payroll);
+    this.changeDetectorRef.markForCheck();
+  }
 
   lineaForm;
 
@@ -80,8 +110,8 @@ export class LineasComponent implements OnInit {
   ) {
     this.lineaForm = this.formBuilder.nonNullable.group({
       Service_Tag: ['', [Validators.required, Validators.maxLength(50)]],
-      Numero_Telefono: ['', [Validators.required, Validators.maxLength(20)]],
-      Account: ['', [Validators.required, Validators.maxLength(100)]],
+      Numero_Telefono: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(10), Validators.pattern(/^[0-9]{10}$/)]],
+      Account: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/^[0-9]+$/)]],
       Total_cuenta: [null as number | null, [
         Validators.required,
         Validators.min(0),
@@ -93,12 +123,71 @@ export class LineasComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.accionDashboard) {
+      this.cargarEquiposTelefono();
+      if (this.accionDashboard === 'crear') this.abrirCrear();
+      else if (this.accionDashboard === 'cambio') this.abrirCambioLinea();
+      else {
+        this.cargandoDashboard = true;
+        this.lineasService.buscarLineas(this.registroDashboard).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: r => {
+            this.cargandoDashboard = false;
+            const linea = r.success ? r.data?.find(l => l.Service_Tag === this.registroDashboard) : undefined;
+            if (linea) this.abrirEditar(linea);
+            else this.error = 'La línea ya no está disponible.';
+            this.changeDetectorRef.markForCheck();
+          },
+          error: e => { this.cargandoDashboard = false; this.error = e.error?.error ?? 'No se pudo cargar la línea.'; this.changeDetectorRef.markForCheck(); }
+        });
+      }
+      return;
+    }
     this.cargarLineas();
     this.cargarEquiposTelefono();
+    if (this.accionAcceso === 'crear') this.abrirCrear();
+    if (this.accionAcceso === 'cambio') this.abrirCambioLinea();
   }
 
   get busqueda(): string {
     return this.busquedaControl.value ?? '';
+  }
+
+  get totalPaginasLineas(): number {
+    return Math.max(1, Math.ceil(this.lineasFiltradas().length / this.lineasPorPagina));
+  }
+
+  get inicioPaginaLineas(): number {
+    return this.lineasFiltradas().length ? (this.paginaActual - 1) * this.lineasPorPagina + 1 : 0;
+  }
+
+  get finPaginaLineas(): number {
+    return Math.min(this.paginaActual * this.lineasPorPagina, this.lineasFiltradas().length);
+  }
+
+  get hayPaginaAnterior(): boolean {
+    return this.paginaActual > 1;
+  }
+
+  get hayPaginaSiguiente(): boolean {
+    return this.paginaActual < this.totalPaginasLineas;
+  }
+
+  reiniciarPagina(): void {
+    this.paginaActual = 1;
+  }
+
+  cambiarEstadoFiltro(estado: 'Todas' | 'Activa' | 'Suspendida' | 'Sin equipo'): void {
+    this.estadoFiltro = estado;
+    this.paginaActual = 1;
+  }
+
+  cambiarPagina(pagina: number): void {
+    this.paginaActual = Math.min(Math.max(1, pagina), this.totalPaginasLineas);
+  }
+
+  lineasPaginadas(): Linea[] {
+    const inicio = (this.paginaActual - 1) * this.lineasPorPagina;
+    return this.lineasFiltradas().slice(inicio, inicio + this.lineasPorPagina);
   }
 
   regresar(): void {
@@ -133,6 +222,14 @@ export class LineasComponent implements OnInit {
     this.lineasService.obtenerTodas().subscribe({
       next: (respuesta) => {
         this.lineas = respuesta.data ?? [];
+        this.paginaActual = 1;
+        if (this.destinoAcceso) {
+          const destino = this.lineas.find(x => String(x.Service_Tag) === this.destinoAcceso);
+          this.destinoAcceso = null;
+          if (destino) this.abrirLinea(destino);
+          else this.error = 'El registro del acceso directo ya no está disponible.';
+        }
+        this.completarMarcaModeloLineas();
         this.sincronizarLineaSeleccionada();
         this.cargando = false;
         this.changeDetectorRef.markForCheck();
@@ -153,6 +250,8 @@ export class LineasComponent implements OnInit {
         linea.Numero_Telefono,
         linea.Account,
         linea.Estado,
+        linea.Marca,
+        linea.Modelo,
         linea.Usuario,
         linea.Payroll,
         linea.CC
@@ -161,6 +260,36 @@ export class LineasComponent implements OnInit {
       return coincideBusqueda &&
         (this.estadoFiltro === 'Todas' || linea.Estado === this.estadoFiltro);
     });
+  }
+
+  resumenImportes() {
+    const filtrando = this.estadoFiltro !== 'Todas' || this.busqueda.trim().length > 0;
+    const filtradas = filtrando ? this.lineasFiltradas() : this.lineas;
+    const general = this.sumarImportes(this.lineas);
+    return {
+      general,
+      filtradas: filtrando ? this.sumarImportes(filtradas) : general,
+      cantidadFiltradas: filtradas.length,
+      filtrando
+    };
+  }
+
+  private sumarImportes(lineas: Linea[]): { total: number; sinImporte: number } {
+    let centavos = 0;
+    let sinImporte = 0;
+    for (const linea of lineas) {
+      const importe = linea.Total_cuenta;
+      if (importe === null || !Number.isFinite(importe)) {
+        sinImporte++;
+      } else {
+        centavos += Math.round(importe * 100);
+      }
+    }
+    return { total: centavos / 100, sinImporte };
+  }
+
+  equipoElegido(): EquipoTelefono | undefined {
+    return this.equiposTelefonoCatalogo.find(e => e.Service_Tag === this.lineaForm.controls.Service_Tag.value);
   }
 
   abrirCrear(): void {
@@ -182,30 +311,35 @@ export class LineasComponent implements OnInit {
   abrirEditar(linea: Linea): void {
     this.editando = linea;
     this.lineaSeleccionada = linea;
-    this.editandoEnSlide = false;
+    this.editandoEnSlide = true;
     this.pestanaLinea = 'detalle';
-    this.busquedaServiceTag = linea.Equipo_En_Inventario ? linea.Service_Tag : '';
+    this.busquedaServiceTag = '';
     this.equiposTelefono = [];
     this.lineaForm.reset({
-      Service_Tag: linea.Equipo_En_Inventario ? linea.Service_Tag : '',
+      Service_Tag: linea.Service_Tag,
       Numero_Telefono: linea.Numero_Telefono ?? '',
       Account: linea.Account ?? '',
       Total_cuenta: linea.Total_cuenta,
       Estado: linea.Estado_Linea === 'Suspendida' ? 'Suspendida' : 'Activa'
     });
-    this.buscarEquiposTelefono();
-    this.mostrarFormulario = true;
+    this.mostrarFormulario = false;
     this.error = '';
     this.changeDetectorRef.markForCheck();
   }
 
   abrirLinea(linea: Linea): void {
+    if (this.accionAcceso === 'editar') { this.accionAcceso = ''; this.abrirEditar(linea); return; }
     this.lineaSeleccionada = linea;
     this.pestanaLinea = 'detalle';
     this.editandoEnSlide = false;
     this.historialLinea = [];
+    this.cargandoTrace = false;
+    this.cargarTraceLinea(linea.Service_Tag);
+  }
+
+  private cargarTraceLinea(serviceTag: string): void {
     this.cargandoTrace = true;
-    this.equiposService.getHistorial(linea.Service_Tag).subscribe({
+    this.equiposService.getHistorial(serviceTag).subscribe({
       next: (respuesta) => {
         this.historialLinea = respuesta.data ?? [];
         this.cargandoTrace = false;
@@ -220,6 +354,7 @@ export class LineasComponent implements OnInit {
   }
 
   cerrarLinea(): void {
+    if (this.accionDashboard) { if (!this.ocupadoDashboard) this.cancelarDashboard.emit(); return; }
     this.lineaSeleccionada = null;
     this.editandoEnSlide = false;
     this.mostrarAsignacion = false;
@@ -233,14 +368,14 @@ export class LineasComponent implements OnInit {
 
   abrirAsignacion(): void {
     if (!this.lineaSeleccionada) return;
-    if (!this.lineaSeleccionada.Equipo_En_Inventario) {
-      this.error = this.avisoEquipoFueraInventario;
-      return;
-    }
-
+    this.error = '';
     this.busquedaEmpleado = '';
     this.empleadoSeleccionado = null;
+    this.equipoSeleccionadoParaVincular = null;
     this.mostrarAsignacion = true;
+    this.changeDetectorRef.markForCheck();
+    if (!this.lineaSeleccionada.Equipo_En_Inventario) return;
+
     this.empleadosService.obtenerTodos().subscribe({
       next: (respuesta) => {
         this.empleados = (respuesta.data ?? []).filter(
@@ -259,6 +394,55 @@ export class LineasComponent implements OnInit {
   cerrarAsignacion(): void {
     this.mostrarAsignacion = false;
     this.empleadoSeleccionado = null;
+    this.equipoSeleccionadoParaVincular = null;
+  }
+
+  equiposParaVincular(): EquipoTelefono[] {
+    const termino = this.busquedaEmpleado.trim().toLowerCase();
+    return this.equiposTelefonoCatalogo.filter((equipo) => {
+      if (!equipo.Puede_Registrar_Linea || equipo.Tiene_Datos_Linea) return false;
+      return !termino || [equipo.Service_Tag, equipo.Marca, equipo.Modelo, equipo.Usuario, equipo.Payroll, equipo.CC]
+        .some((valor) => String(valor ?? '').toLowerCase().includes(termino));
+    }).slice(0, 20);
+  }
+
+  seleccionarEquipoParaVincular(equipo: EquipoTelefono): void {
+    if (!equipo.Puede_Registrar_Linea || equipo.Tiene_Datos_Linea) return;
+    this.equipoSeleccionadoParaVincular = equipo;
+  }
+
+  vincularLinea(): void {
+    const linea = this.lineaSeleccionada;
+    const equipo = this.equipoSeleccionadoParaVincular;
+    if (!linea || !equipo || linea.Equipo_En_Inventario || !equipo.Puede_Registrar_Linea || equipo.Tiene_Datos_Linea) return;
+
+    this.asignando = true;
+    this.error = '';
+    this.lineasService.actualizar(linea.Service_Tag, {
+      Service_Tag: equipo.Service_Tag,
+      Numero_Telefono: linea.Numero_Telefono ?? '',
+      Account: linea.Account ?? '',
+      Total_cuenta: linea.Total_cuenta,
+      Estado: linea.Estado_Linea
+    }).pipe(finalize(() => {
+      this.asignando = false;
+      this.changeDetectorRef.markForCheck();
+    })).subscribe({
+      next: (respuesta) => {
+        if (respuesta.data) {
+          this.lineas = [...this.lineas.filter((actual) => actual.Service_Tag !== linea.Service_Tag), respuesta.data];
+          this.lineaSeleccionada = respuesta.data;
+        }
+        this.mensaje = 'Línea vinculada al equipo correctamente';
+        this.tipoMensaje = 'success';
+        this.cerrarAsignacion();
+        this.cargarLineas();
+        this.cargarEquiposTelefono();
+      },
+      error: (respuesta) => {
+        this.error = respuesta.error?.error ?? 'No se pudo vincular la línea al equipo';
+      }
+    });
   }
 
   empleadosParaAsignar(): Empleado[] {
@@ -325,11 +509,14 @@ export class LineasComponent implements OnInit {
   }
 
   cancelarEdicionEnSlide(): void {
+    if (this.accionDashboard) { if (!this.ocupadoDashboard) this.cancelarDashboard.emit(); return; }
     this.editandoEnSlide = false;
     this.editando = null;
   }
 
   cerrarFormulario(): void {
+    if (this.guardando) return;
+    if (this.accionDashboard) { this.cancelarDashboard.emit(); return; }
     this.mostrarFormulario = false;
     this.editando = null;
     this.lineaForm.reset({
@@ -364,6 +551,7 @@ export class LineasComponent implements OnInit {
     ).subscribe({
       next: (respuesta) => {
         this.equiposTelefonoCatalogo = respuesta.data ?? [];
+        this.completarMarcaModeloLineas();
         this.buscarEquiposTelefono();
       },
       error: (respuesta) => {
@@ -373,9 +561,26 @@ export class LineasComponent implements OnInit {
     });
   }
 
+  private completarMarcaModeloLineas(): void {
+    if (this.lineas.length === 0 || this.equiposTelefonoCatalogo.length === 0) {
+      return;
+    }
+
+    const equiposPorServiceTag = new Map(
+      this.equiposTelefonoCatalogo.map((equipo) => [equipo.Service_Tag, equipo])
+    );
+
+    this.lineas = this.lineas.map((linea) => {
+      const equipo = equiposPorServiceTag.get(linea.Service_Tag);
+      return equipo
+        ? { ...linea, Marca: linea.Marca || equipo.Marca, Modelo: linea.Modelo || equipo.Modelo }
+        : linea;
+    });
+    this.sincronizarLineaSeleccionada();
+  }
+
   buscarEquiposTelefono(): void {
     const termino = this.busquedaServiceTag.trim();
-    const reasignandoLineaSinEquipo = !!this.editando && !this.editando.Equipo_En_Inventario;
     if (termino.length < 2) {
       this.equiposTelefono = [];
       return;
@@ -391,27 +596,27 @@ export class LineasComponent implements OnInit {
         equipo.Payroll,
         equipo.CC
       ].some((valor) => String(valor ?? '').toLowerCase().includes(termino.toLowerCase()));
-      const disponibleParaEdicion = !reasignandoLineaSinEquipo || !equipo.Tiene_Datos_Linea;
-      return coincideBusqueda && disponibleParaEdicion;
+      return coincideBusqueda;
     }).slice(0, 20);
   }
 
   seleccionarEquipoTelefono(equipo: EquipoTelefono): void {
-    if (!equipo.Puede_Registrar_Linea) return;
+    if (!equipo.Puede_Registrar_Linea || (!!this.editando && equipo.Tiene_Datos_Linea)) return;
     this.busquedaServiceTag = equipo.Service_Tag;
     this.lineaForm.controls.Service_Tag.setValue(equipo.Service_Tag);
+    this.lineaForm.controls.Service_Tag.markAsDirty();
     this.equiposTelefono = [];
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (this.lineaForm.invalid) {
       this.lineaForm.markAllAsTouched();
       this.error = 'Completa los campos obligatorios para guardar la línea.';
       this.mensaje = '';
-      this.changeDetectorRef.markForCheck();
       return;
     }
-
+    this.changeDetectorRef.markForCheck();
     this.guardando = true;
     this.error = '';
     const valores = this.lineaForm.getRawValue();
@@ -422,22 +627,23 @@ export class LineasComponent implements OnInit {
     };
     if (this.editando) {
       payload.Estado = valores.Estado;
-      if (!this.editando.Equipo_En_Inventario) {
+      if (!this.editando.Equipo_En_Inventario && !this.editandoEnSlide) {
         payload.Service_Tag = valores.Service_Tag.trim();
       }
     }
 
     const peticion = this.editando
-      ? this.lineasService.actualizar(this.editando.Service_Tag, {
-          ...payload,
-          Service_Tag: !this.editando.Equipo_En_Inventario
-            ? valores.Service_Tag.trim()
-            : undefined
-        })
+      ? this.lineasService.actualizar(this.editando.Service_Tag, payload)
       : this.lineasService.crear({ ...payload, Service_Tag: valores.Service_Tag.trim() });
 
     peticion.subscribe({
       next: (respuesta) => {
+        if (this.accionDashboard) {
+          this.guardando = false;
+          if (!respuesta.success) { this.error = respuesta.error ?? 'No se pudo guardar la línea.'; this.changeDetectorRef.markForCheck(); return; }
+          this.guardadoDashboard.emit(this.editando ? 'Línea actualizada correctamente' : 'Línea registrada correctamente');
+          return;
+        }
         const estabaEditando = this.editando !== null;
         const serviceTagAnterior = this.editando?.Service_Tag;
         this.tipoMensaje = estabaEditando ? 'warning' : 'success';
@@ -477,7 +683,7 @@ export class LineasComponent implements OnInit {
 
   async eliminar(linea: Linea): Promise<void> {
     const confirmado = await this.dialogs.confirm(
-      `¿Eliminar la línea asociada al equipo ${linea.Service_Tag}?`,
+      `¿Eliminar la línea ${linea.Numero_Telefono} de la cuenta ${linea.Account}?`,
       'Eliminar línea',
       'error'
     );
@@ -520,48 +726,9 @@ export class LineasComponent implements OnInit {
     });
   }
 
-  abrirSelectorExcel(): void {
-    if (this.cargandoExcel) return;
-    this.resultadoImportacion = null;
-
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.xlsx,.xls';
-    input.addEventListener('change', (event) => this.cargarExcel(event), { once: true });
-    input.click();
-  }
-
-  cargarExcel(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const archivo = input.files?.[0];
-    input.value = '';
-    if (!archivo) return;
-
-    this.cargandoExcel = true;
-    this.limpiarAvisos();
-    this.lineasService.cargarDesdeExcel(archivo).pipe(
-      finalize(() => {
-        this.cargandoExcel = false;
-        this.changeDetectorRef.markForCheck();
-      })
-    ).subscribe({
-      next: (respuesta) => {
-        this.cargarLineas();
-        this.cargarEquiposTelefono();
-        this.mensaje = respuesta.message ?? 'Se procesó el archivo de líneas.';
-        this.tipoMensaje = 'success';
-        if (respuesta.no_encontradas.length > 0 || respuesta.errores.length > 0) {
-          this.resultadoImportacion = respuesta;
-        }
-      },
-      error: (respuesta) => {
-        this.error = respuesta.error?.error ?? 'No se pudo procesar el archivo Excel';
-      }
-    });
-  }
-
-  cerrarResultadoImportacion(): void {
-    this.resultadoImportacion = null;
+  importacionCompletada(): void {
+    this.cargarLineas();
+    this.cargarEquiposTelefono();
   }
 
   private manejarErrorReporte(error: any, mensajeFallback: string): void {
@@ -633,25 +800,31 @@ export class LineasComponent implements OnInit {
       }
     });
   }
-  reporteLineasPorCC_HC(): void {
+  reporteLineasPorCC_HC(formato: 'pdf' | 'excel' = 'pdf'): void {
+    if (this.generandoReporte) return;
     this.generandoReporte = true;
+    this.formatoCalculo = formato;
     this.limpiarAvisos();
-    this.reportesService.descargarLineasPorCC_HC().pipe(finalize(() => {
+    const descarga = formato === 'excel'
+      ? this.reportesService.descargarLineasPorCC_HC_Excel()
+      : this.reportesService.descargarLineasPorCC_HC();
+    descarga.pipe(timeout(90000), takeUntilDestroyed(this.destroyRef), finalize(() => {
       this.generandoReporte = false;
+      this.formatoCalculo = null;
       this.changeDetectorRef.markForCheck();
     })).subscribe({
       next: (archivo) => {
         const url = URL.createObjectURL(archivo);
         const enlace = document.createElement('a');
         enlace.href = url;
-        enlace.download = 'lineas_por_cc_hc.pdf';
+        enlace.download = formato === 'excel' ? 'calculo_lineas_por_cc_hc.xlsx' : 'lineas_por_cc_hc.pdf';
         enlace.click();
-        URL.revokeObjectURL(url);
-        this.mensaje = 'Reporte PDF con cálculo por CC y HC descargado correctamente';
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.mensaje = `Cálculo de líneas en ${formato === 'excel' ? 'Excel' : 'PDF'} descargado, incluyendo las líneas sin CC`;
         this.tipoMensaje = 'success';
       },
       error: (error) => {
-        this.manejarErrorReporte(error, 'No se pudo generar el reporte PDF por CC y HC');
+        this.manejarErrorReporte(error, `No se pudo generar el cálculo de líneas en ${formato === 'excel' ? 'Excel' : 'PDF'}`);
       }
     });
   }
@@ -679,6 +852,7 @@ export class LineasComponent implements OnInit {
   }
 
   cerrarCambioLinea(): void {
+    if (this.accionDashboard) { if (!this.ocupadoDashboard) this.cancelarDashboard.emit(); return; }
     this.mostrarCambio = false;
     this.lineaOrigen = null;
     this.equipoDestino = null;
@@ -703,6 +877,8 @@ export class LineasComponent implements OnInit {
       linea.Numero_Telefono,
       linea.Account,
       linea.Estado,
+      linea.Marca,
+      linea.Modelo,
       linea.Usuario,
       linea.Payroll
     ].some((valor) => String(valor ?? '').toLowerCase().includes(termino))).slice(0, 20);
@@ -756,6 +932,7 @@ export class LineasComponent implements OnInit {
   }
 
   cambiarLinea(): void {
+    if (this.transfiriendoDashboard) return;
     if (!this.lineaOrigen || !this.equipoDestino) {
       this.error = 'Selecciona la línea origen y el equipo destino';
       return;
@@ -771,11 +948,19 @@ export class LineasComponent implements OnInit {
 
     this.buscandoCambio = true;
     this.error = '';
+    this.transfiriendoDashboard = true;
     this.lineasService.transferirLinea({
       Service_Tag_Origen: this.lineaOrigen.Service_Tag,
       Service_Tag_Destino: this.equipoDestino.Service_Tag
     }).subscribe({
-      next: () => {
+      next: (respuesta) => {
+        this.transfiriendoDashboard = false;
+        if (this.accionDashboard) {
+          this.buscandoCambio = false;
+          if (!respuesta.success) { this.error = respuesta.error ?? 'No se pudo transferir la línea.'; this.changeDetectorRef.markForCheck(); return; }
+          this.guardadoDashboard.emit('Información telefónica transferida; las asignaciones de los equipos no cambiaron.');
+          return;
+        }
         this.mensaje = 'Información telefónica transferida; las asignaciones de los equipos no cambiaron.';
         this.tipoMensaje = 'warning';
         this.buscandoCambio = false;
@@ -784,6 +969,7 @@ export class LineasComponent implements OnInit {
         this.cargarEquiposTelefono();
       },
       error: (respuesta) => {
+        this.transfiriendoDashboard = false;
         this.error = respuesta.error?.error ?? 'No se pudo transferir la línea';
         this.buscandoCambio = false;
         this.changeDetectorRef.markForCheck();

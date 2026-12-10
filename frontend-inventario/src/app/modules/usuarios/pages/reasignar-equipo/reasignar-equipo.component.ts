@@ -8,6 +8,7 @@ import { Empleado } from '../../../../models/empleados.model';
 import { CartaResponsivaService } from '../../../../services/cartas.service';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
 import { DialogService } from '../../../../shared/services/dialog.service';
+import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 
 type EquipoReasignable = Partial<Equipo> & {
   Service_Tag: string;
@@ -23,9 +24,9 @@ type EquipoReasignable = Partial<Equipo> & {
 @Component({
   selector: 'app-reasignar-equipo',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AlertComponent],
+  imports: [CommonModule, ReactiveFormsModule, AlertComponent, SearchClearDirective],
   templateUrl: './reasignar-equipo.component.html',
-  styleUrl: './reasignar-equipo.component.css'
+  styleUrls: ['./reasignar-equipo.component.css', '../../../../shared/styles/dashboard-action.css']
 })
 export class ReasignarEquipoComponent implements OnInit {
   @Input() equipo: Equipo | null = null;
@@ -189,6 +190,7 @@ export class ReasignarEquipoComponent implements OnInit {
   }
 
   async guardar(): Promise<void> {
+    if (this.guardando) return;
     const equipoActivo = this.equipoSeleccionado ?? this.equipo;
     if (!equipoActivo || this.empleadoSeleccionado === null) {
       this.error = 'Selecciona un equipo y un empleado para completar la reasignación';
@@ -205,8 +207,16 @@ export class ReasignarEquipoComponent implements OnInit {
       return;
     }
 
-    if (this.cartaActivaEquipo && !await this.dialogs.confirm(
-      'Este equipo tiene una carta activa. Al reasignarlo, la carta se cerrará y deberás generar una nueva para el empleado destino. ¿Deseas continuar?'
+    const advertencias: string[] = [];
+    const numeroTelefono = equipoActivo.Numero_Telefono?.trim();
+    if (numeroTelefono) {
+      advertencias.push(`El teléfono ${equipoActivo.Service_Tag} tiene asignada la línea ${numeroTelefono}. Al reasignarlo, la asignación actual de la línea al empleado se perderá y pasará al empleado destino junto con el teléfono.`);
+    }
+    if (this.cartaActivaEquipo) {
+      advertencias.push('Este equipo tiene una carta activa. Al reasignarlo, la carta se cerrará y deberás generar una nueva para el empleado destino.');
+    }
+    if (advertencias.length && !await this.dialogs.confirm(
+      `${advertencias.join('\n\n')}\n\n¿Deseas continuar?`
     )) {
       return;
     }
@@ -240,6 +250,7 @@ export class ReasignarEquipoComponent implements OnInit {
   }
 
   cerrar(): void {
+    if (this.guardando) return;
     this.cancelar.emit();
   }
 }

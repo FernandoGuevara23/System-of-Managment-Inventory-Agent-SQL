@@ -5,7 +5,7 @@ using TRG2._0_VNET.Data;
 
 namespace TRG2._0_VNET.Services;
 
-public sealed class ModelosEquiposService(InventarioDbContext db)
+public sealed partial class ModelosEquiposService(InventarioDbContext db, ModelosTiposVisibilidadStore modelosTiposVisibilidad)
 {
     private static readonly (string Key, string[] Matches, string Prefix)[] Categories = [
         ("latitude", ["latitude"], "MN"), ("optiplex", ["optiplex"], "MD"), ("precision", ["precision", "presicion"], "MN") ];
