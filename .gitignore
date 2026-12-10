@@ -1,0 +1,15 @@
+# Compilados de .NET / Visual Studio
+bin/
+obj/
+publish/
+.vs/
+*.user
+
+# Frontend Angular
+node_modules/
+dist/
+
+# Archivos locales y datos sensibles
+uploads/
+App_Data/*.mdf
+App_Data/*.ldf

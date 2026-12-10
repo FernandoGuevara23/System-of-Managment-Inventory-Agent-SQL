@@ -1,1 +1,0 @@
-import{bn as fe,gt as S,ln as cv,xn as g}from"./chunk-KYVWtWF5.js";function w(t){t||(t=g(fe));let i=new S(e=>{if(t.destroyed){e.next();return}return t.onDestroy(e.next.bind(e))});return e=>e.pipe(cv(i))}export{w as t};
