@@ -40,6 +40,7 @@ import { tablerDevicesPlus } from '@ng-icons/tabler-icons';
 import { phosphorMicrosoftExcelLogoLight } from '@ng-icons/phosphor-icons/light';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 import { EquiposImportacionComponent } from '../../../../shared/components/equipos-importacion/equipos-importacion.component';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 const remixGroupFill = lucideUsers;
 const remixRecycleLine = lucideRecycle;
@@ -47,7 +48,7 @@ const remixRecycleLine = lucideRecycle;
   selector: 'app-equipos',
   host: { '[class.dashboard-action]': '!!accionDashboard' },
   standalone: true,
-  imports: [CartaResumenPersonasComponent, CommonModule, ReactiveFormsModule, AlertComponent, ReasignarEquipoComponent, CartaGeneracionComponent, NgIconComponent, SearchClearDirective, EquiposImportacionComponent],
+  imports: [CartaResumenPersonasComponent, CommonModule, ReactiveFormsModule, AlertComponent, ReasignarEquipoComponent, CartaGeneracionComponent, NgIconComponent, SearchClearDirective, EquiposImportacionComponent, SearchHighlightComponent],
   templateUrl: './equipos.component.html',
   viewProviders: [provideIcons({ lucideRecycle, lucideShoppingBag, aspectsDashboard, phosphorArrowsLeftRightBold, aspectsEdit, fluentPeopleEditFilled, fluentPersonEdit, phosphorGiftDuotone, tablerDevicesPlus, phosphorMicrosoftExcelLogoLight, remixUserSharedLine, remixArrowGoBackLine })],
   styleUrls: ['./equipos.component.css', '../../../../shared/styles/dashboard-action.css']
@@ -483,7 +484,7 @@ export class EquiposComponent implements OnInit {
     const serviceTag = this.equipoParaReasignar?.Service_Tag;
     this.equipoParaReasignar = null;
     this.cerrarEquipo();
-    this.tipoMensaje = 'info';
+    this.tipoMensaje = 'success';
     this.mensaje = 'Equipo reasignado correctamente';
     this.error = '';
     this.cargarEquipos();
@@ -534,7 +535,7 @@ export class EquiposComponent implements OnInit {
         this.cargarUltimoMovimiento();
         this.editandoEquipo = false;
         this.guardandoEdicionEquipo = false;
-        this.tipoMensaje = 'warning';
+        this.tipoMensaje = 'success';
         this.mensaje = 'Equipo actualizado correctamente';
         this.changeDetectorRef.markForCheck();
       },

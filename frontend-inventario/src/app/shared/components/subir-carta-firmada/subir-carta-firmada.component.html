@@ -5,22 +5,11 @@
 <dialog #ventana [attr.aria-labelledby]="idInstancia + '-title'" (cancel)="$event.preventDefault(); cerrar()" [attr.aria-busy]="subiendo">
   <header><div><h2 [id]="idInstancia + '-title'">Subir carta firmada</h2>@if (contexto) { <p>{{ contexto }}</p> }</div><button class="close" type="button" aria-label="Cerrar" [disabled]="subiendo" (click)="cerrar()">×</button></header>
   <div class="content">
-    @if (cargando) { <p role="status">{{ cargaDirecta ? 'Consultando carpetas destino…' : 'Consultando carpeta…' }}</p> }
+    @if (cargando) { <p role="status">{{ cargaDirecta ? 'Preparando carga desde tu equipo…' : 'Consultando carpeta…' }}</p> }
     @if (!cargaDirecta && configuracion; as config) {
       <div class="destination"><span>Carpeta de cartas</span><strong>{{ config.folder }}</strong></div>
     }
-    @if (cargaDirecta && configuracion; as config) {
-      <label class="file-label">Carpeta destino</label>
-      <div class="destination destination-browser">
-        <strong>{{ carpetaActual }}</strong>
-        @if (carpetaPadre !== null) { <button type="button" class="folder-option" [disabled]="subiendo || cargando" (click)="navegarDestino(carpetaPadre)">Subir a carpeta anterior</button> }
-        @if (destinos.length) {
-          <div class="folder-list">
-            @for (destino of destinos; track destino.relativePath) { <button type="button" class="folder-option" [disabled]="subiendo || cargando" (click)="navegarDestino(destino.relativePath)">Abrir {{ destino.name }}</button> }
-          </div>
-        } @else { <small class="hint">No hay subcarpetas. El archivo se guardará en esta carpeta.</small> }
-      </div>
-    }
+    @if (cargaDirecta && configuracion) {  }
     @if (!cargaDirecta && configuracion && !configuracion.enabled) { <p class="error">La carga desde carpeta está deshabilitada.</p> }
     @if (cargaDirecta && configuracion && !configuracion.enabled) { <p class="error">La carga de firmas está deshabilitada en el servidor.</p> }
     <fieldset [disabled]="subiendo || cargando">
@@ -35,7 +24,7 @@
 
     </fieldset>
     @if (error) { <p class="error" role="alert">{{ error }}</p> }
-    @if (cargaDirecta && !configuracion && !cargando) { <button type="button" (click)="cargarDestinos()">Volver a consultar destinos</button> }
+    @if (cargaDirecta && !configuracion && !cargando) { <button type="button" (click)="cargarOpcionesCargaDirecta()">Volver a consultar opciones de carga</button> }
     @if (!cargaDirecta && !configuracion && !cargando) { <button type="button" (click)="cargarCarpeta()">Volver a consultar carpeta</button> }
   </div>
   <footer><span role="status">{{ subiendo ? 'Guardando…' : '' }}</span><div><button type="button" [disabled]="subiendo" (click)="cerrar()">Cancelar</button><button class="primary" type="button" [disabled]="subiendo || cargando || !archivo || !cargaHabilitada" (click)="guardar()">{{ subiendo ? 'Guardando…' : 'Guardar PDF' }}</button></div></footer>

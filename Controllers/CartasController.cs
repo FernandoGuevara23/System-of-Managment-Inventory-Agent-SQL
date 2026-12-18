@@ -38,6 +38,13 @@ public sealed class CartasController(InventarioDbContext db, CartasService cards
         return File(document.Bytes, "application/pdf");
     }
 
+    private async Task<bool> HasRecoverableUserPdf(int id, string? payroll, int? cycle, CancellationToken token)
+    {
+        if ((await cards.UserPdfInfo(id, payroll, cycle, token)).Referencia == null) return false;
+        return await cards.StoredSignedPdf(id, payroll, token) is not null
+            || await cards.LinkedPdf(id, payroll, cycle, token) is not null;
+    }
+
     private async Task<IActionResult?> LinkedPdfFile(int id, string? payroll = null, int? cycle = null)
     {
         if (await cards.LinkedPdf(id, payroll, cycle, HttpContext.RequestAborted) is not { } linked) return null;
@@ -78,7 +85,10 @@ public sealed class CartasController(InventarioDbContext db, CartasService cards
     }, "No se pudo enviar la carta por un error interno.");
     [HttpGet("{id:int}/pdf")]
     [HttpGet("{id:int}/pdf/{filename}")]
-    public Task<IActionResult> Pdf(int id, [FromQuery] bool historico = false, [FromRoute] string? filename = null) => Run(async () => {
+    public Task<IActionResult> Pdf(int id, [FromQuery] bool historico = false, [FromRoute] string? filename = null, [FromQuery] bool archivoAnterior = false) => Run(async () => {
+        if (!historico && !archivoAnterior && (await cards.UserPdfInfo(id, null, null, HttpContext.RequestAborted)).Referencia != null
+            && !await HasRecoverableUserPdf(id, null, null, HttpContext.RequestAborted))
+            throw new CartaException("Este PDF permanece con el usuario. Selecciónalo desde el Explorador en Ver carta; no hay una copia nueva en el servidor.", 409, "PDF_USUARIO_REQUIERE_SELECCION");
         if (!historico && await LinkedPdfFile(id) is { } linked) return linked;
         if (!historico && await cards.StoredSignedPdf(id, null, HttpContext.RequestAborted) is { } signed) return SignedPdfFile(signed);
         var card = await cards.Find(id);
@@ -110,6 +120,11 @@ public sealed class CartasController(InventarioDbContext db, CartasService cards
         return Ok(new { success = true, data = await cards.DtoWithEmails(await cards.SendParticipant(id, payroll.ToString(), confirm, Actor)) });
     }, "No se pudo enviar la carta individual.");
 
+    [HttpPost("{id:int}/participantes/{payroll:int}/recordatorio")]
+    public Task<IActionResult> RemindPerson(int id, int payroll) => Run(async () =>
+        Ok(new { success = true, data = await cards.DtoWithEmails(await cards.SendSignatureReminder(id, payroll.ToString())) }),
+        "No se pudo enviar el recordatorio de firma.");
+
     [HttpPatch("{id:int}/participantes/{payroll:int}/marcar-firmada")]
     public Task<IActionResult> SignPerson(int id, int payroll) => Run(async () =>
         Ok(new { success = true, data = await cards.DtoWithEmails(await cards.SignParticipant(id, payroll.ToString(), Actor)) }),
@@ -117,7 +132,10 @@ public sealed class CartasController(InventarioDbContext db, CartasService cards
 
     [HttpGet("{id:int}/participantes/{payroll:int}/pdf")]
     [HttpGet("{id:int}/participantes/{payroll:int}/pdf/{filename}")]
-    public Task<IActionResult> PersonPdf(int id, int payroll, [FromQuery] bool historico = false, [FromQuery] int? ciclo = null, [FromRoute] string? filename = null) => Run(async () => {
+    public Task<IActionResult> PersonPdf(int id, int payroll, [FromQuery] bool historico = false, [FromQuery] int? ciclo = null, [FromRoute] string? filename = null, [FromQuery] bool archivoAnterior = false) => Run(async () => {
+        if (!historico && !archivoAnterior && (await cards.UserPdfInfo(id, payroll.ToString(), ciclo, HttpContext.RequestAborted)).Referencia != null
+            && !await HasRecoverableUserPdf(id, payroll.ToString(), ciclo, HttpContext.RequestAborted))
+            throw new CartaException("Selecciona el PDF de esta persona desde el Explorador. El inventario conserva su referencia sin copiar el archivo.", 409, "PDF_USUARIO_REQUIERE_SELECCION");
         if (!historico && await LinkedPdfFile(id, payroll.ToString(), ciclo) is { } linked) return linked;
         if (ciclo.HasValue)
         {

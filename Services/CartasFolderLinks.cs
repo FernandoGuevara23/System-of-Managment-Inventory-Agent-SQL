@@ -7,7 +7,7 @@ namespace TRG2._0_VNET.Services;
 public sealed partial class CartasService
 {
     private static bool HasLinkedPdf(JsonObject target) => target["pdf_vinculado"] is JsonObject link && S(link["nombre"]) != "" && S(link["carpeta"]) != "";
-    private static bool HasAssociatedPdf(JsonObject target) => HasStoredSignedPdf(target) || HasLinkedPdf(target);
+    private static bool HasAssociatedPdf(JsonObject target) => HasStoredSignedPdf(target) || HasLinkedPdf(target) || HasUserPdf(target);
     private static JsonObject? LinkDto(JsonObject target) => target["pdf_vinculado"] is JsonObject link ? new JsonObject {
         ["id"] = S(link["id"]), ["nombre"] = S(link["nombre"]), ["fecha"] = S(link["fecha"]), ["usuario"] = S(link["usuario"])
     } : null;
@@ -19,7 +19,7 @@ public sealed partial class CartasService
         if (Individual(s))
         {
             var person = Participant(s, payroll ?? c.payroll_titular);
-            if (!HasAssociatedPdf(person) && (OwnerHasOriginalSignedPdf(c, s, S(person["payroll"])) || OwnerHasOriginalLinkedPdf(c, s, S(person["payroll"])))) return s;
+            if (!HasAssociatedPdf(person) && (OwnerHasOriginalSignedPdf(c, s, S(person["payroll"])) || OwnerHasOriginalLinkedPdf(c, s, S(person["payroll"])) || OwnerHasOriginalUserPdf(c, s, S(person["payroll"])))) return s;
             return person;
         }
         if (payroll != null) throw new CartaException("La carta conserva un documento grupal. Actualiza su gestión antes de vincular por persona.", 409);
@@ -30,7 +30,7 @@ public sealed partial class CartasService
     {
         token.ThrowIfCancellationRequested();
         var c = await Find(id); var s = ReadDelivery(c);
-        // The main document route must keep serving an existing group copy after conversion to per-person tracking.
+   
         if (!originalDocument && payroll == null && !cycle.HasValue && HasStoredSignedPdf(s) && !HasLinkedPdf(s)) return null;
         var target = originalDocument ? s : DocumentTarget(c, s, payroll);
         if (cycle.HasValue)
@@ -58,6 +58,11 @@ public sealed partial class CartasService
             if (c.estado == "CERRADA") throw new CartaException("La entrega está cerrada y no admite cambios de documentos.", 409);
             var linkedPayroll = Individual(s) ? payroll ?? c.payroll_titular : payroll;
             var target = DocumentTarget(c, s, linkedPayroll);
+            if (HasUserPdf(target))
+            {
+                ArchiveUserPdfReference(target);
+                if (target["firma_archivo"] is JsonObject legacy) target.Remove("firma_archivo");
+            }
             if (linkedPayroll != null)
             {
                 var person = Participant(s, linkedPayroll);
@@ -67,8 +72,7 @@ public sealed partial class CartasService
             }
             if (S(target["pdf_vinculado"]?["id"]) != previousLink) throw new CartaException("El vínculo cambió desde que abriste la ventana. Actualiza la carta y vuelve a seleccionar.", 409);
 
-            // A reference is identified only by folder + filename, never by a PDF fingerprint.
-            // Check archived cycles as well so a prior delivery cannot silently supply another person's document.
+         
             var rows = await db.cartas_responsivas.AsNoTracking().Select(row => new { row.id, row.datos_json }).ToListAsync(token);
             foreach (var row in rows)
             {
@@ -108,7 +112,7 @@ public sealed partial class CartasService
             var signedAtText = signedAt.ToString("O");
             if (linkedPayroll == null)
             {
-                // The entity column is authoritative; the snapshot may contain an older creation state.
+               
                 c.estado = "FIRMADA";
                 c.fecha_firma ??= signedAt;
                 if (!alreadySigned) Event(s, "FIRMA_REGISTRADA", actor, "Firma confirmada por el administrador al vincular el PDF; no requiere envío previo.");
@@ -139,7 +143,7 @@ public sealed partial class CartasService
                 Detalle = detail[..Math.Min(1000, detail.Length)], Usuario = actor, Fecha = DateTime.UtcNow
             });
             ValidateDeliveryIntegrity(c, s);
-            c.datos_json = s.ToJsonString(); // Do not invent a send date or alter a previous signature date.
+            c.datos_json = s.ToJsonString();
             try { await db.SaveChangesAsync(token); }
             catch (DbUpdateConcurrencyException) { throw new CartaException("La entrega cambió durante la operación. Actualiza antes de volver a vincular.", 409); }
             await transaction.CommitAsync(token);

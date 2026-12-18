@@ -5,6 +5,7 @@ import { finalize, timeout } from 'rxjs';
 import { Departamento, CambioManagerDepartamentos } from '../../../../models/departamento.model';
 import { DepartamentosService } from '../../../../services/departamentos.service';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 interface ManagerResumen {
   clave: string;
@@ -20,7 +21,7 @@ type VistaManagers = 'todos' | 'responsables' | 'reportes';
 @Component({
   selector: 'app-managers-departamentos',
   standalone: true,
-  imports: [SearchClearDirective, FormsModule],
+  imports: [SearchClearDirective, FormsModule, SearchHighlightComponent],
   templateUrl: './managers-departamentos.component.html',
   styleUrl: './managers-departamentos.component.css',
 })

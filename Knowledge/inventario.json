@@ -1,0 +1,82 @@
+{
+  "version": "1.0",
+  "domain": "Inventario Digital",
+  "language": "es",
+  "dialect": "T-SQL",
+
+  "views": [
+    {
+      "name": "agenteia.Inventario",
+      "description": "Inventario actual de equipos registrados.",
+      "granularity": "Una fila por equipo",
+      "uniqueIdentifier": "Service_Tag",
+
+      "columns": {
+        "Service_Tag": {
+          "description": "Identificador unico del equipo",
+          "synonyms": [ "service tag", "identificador" ]
+        },
+        "Marca": {
+          "description": "Fabricante del equipo",
+          "synonyms": [ "fabricante", "marca" ]
+        },
+        "Modelo": {
+          "description": "Modelo del equipo"
+        },
+        "Tipo_Equipo": {
+          "description": "Clasificacion del equipo",
+          "synonyms": [ "tipo", "dispositivo" ]
+        },
+        "Categoria": {
+          "description": "Categoria del catalogo de equipos"
+        },
+        "Estado": {
+          "description": "Estado registrado del equipo",
+          "allowedValues": [
+            "Disponible",
+            "Inactivo",
+            "Reasignado"
+          ]
+        },
+        "Tiene_Empleado_Asignado": {
+          "description": "Indica si Payroll tiene un valor",
+          "allowedValues": [ 0, 1 ]
+        },
+        "Departamento": {
+          "description": "Departamento del empleado relacionado"
+        },
+        "Area": {
+          "description": "Area del empleado relacionado"
+        },
+        "Proyecto": {
+          "description": "Proyecto relacionado con el equipo"
+        },
+        "Ubicacion": {
+          "description": "Ubicacion registrada del equipo"
+        },
+        "Fecha_Creacion": {
+          "description": "Fecha de creacion del registro"
+        }
+      },
+
+      "businessRules": [
+        "Cada fila representa un equipo registrado.",
+        "Service_Tag identifica de manera unica un equipo.",
+        "Un equipo disponible tiene Estado igual a Disponible.",
+        "Un equipo inactivo tiene Estado igual a Inactivo.",
+        "Para contar equipos se utiliza COUNT(*).",
+        "Para contar equipos por categoria se utiliza GROUP BY.",
+        "Un departamento nulo indica que no se obtuvo un departamento relacionado.",
+        "Fecha_Creacion no representa necesariamente la fecha de compra o asignacion."
+      ]
+    }
+  ],
+
+  "limitations": [
+    "No contiene el historial completo de movimientos.",
+    "No contiene nombres ni correos de empleados.",
+    "No permite consultar contrasenas.",
+    "No permite conocer fechas de compra.",
+    "No se deben inventar columnas ni valores."
+  ]
+}

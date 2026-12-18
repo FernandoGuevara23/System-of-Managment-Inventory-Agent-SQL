@@ -1,0 +1,111 @@
+{
+  {
+    "domain": "equipos_detalle",
+    "view": "agenteia.EquiposDetalle",
+    "description": "Inventario actual enriquecido con departamento, asignación, telefonía coincidente y conteo de cartas.",
+    "granularity": "Una fila por equipo actual. No incluye equipos históricos ni registros de telefonía o cartas sin equipo coincidente.",
+    "primaryKey": "Service_Tag",
+    "columns": {
+      "Service_Tag": {
+        "description": "Identificador único del equipo. Las búsquedas por identificador se atenderán localmente."
+      },
+      "Hostname": {
+        "description": "Nombre del equipo; puede ser NULL. Para identificar un hostname concreto usar búsqueda local."
+      },
+      "Marca": {
+        "description": "Marca registrada."
+      },
+      "Modelo": {
+        "description": "Modelo registrado."
+      },
+      "Tipo_Equipo": {
+        "description": "Tipo almacenado directamente en Equipos."
+      },
+      "Tipo_Equipo_Catalogo": {
+        "description": "Tipo del catálogo vinculado por Tipo_Equipo_Id; puede ser NULL."
+      },
+      "Categoria": {
+        "description": "Categoría del tipo de equipo en el catálogo."
+      },
+      "Estado": {
+        "description": "Estado actual del equipo.",
+        "knownValues": [
+          "Disponible",
+          "Inactivo",
+          "Reasignado"
+        ]
+      },
+      "Ubicacion": {
+        "description": "Ubicación actual."
+      },
+      "Proyecto": {
+        "description": "Proyecto actual registrado."
+      },
+      "Fecha_Creacion": {
+        "description": "Fecha y hora de registro del equipo; no su historial de asignación."
+      },
+      "Departamento": {
+        "description": "Departamento de catálogo del empleado asignado; puede ser NULL."
+      },
+      "Area": {
+        "description": "Área del empleado asignado."
+      },
+      "Centro_Costos": {
+        "description": "Código entero de centro de costos del empleado asignado."
+      },
+      "Tiene_Empleado_Asignado": {
+        "description": "1 si existe empleado coincidente actualmente, 0 si no.",
+        "knownValues": [
+          0,
+          1
+        ]
+      },
+      "Tiene_Registro_Telefono": {
+        "description": "1 si hay registro de Telefonos con el mismo Service_Tag; no indica si la línea está activa.",
+        "knownValues": [
+          0,
+          1
+        ]
+      },
+      "Total_Cartas_Registradas": {
+        "description": "Cantidad de cartas con ese Service_Tag, en cualquier estado; 0 si no existen."
+      }
+    },
+    "synonyms": {
+      "Hostname": [
+        "nombre del equipo",
+        "nombre de host"
+      ],
+      "Service_Tag": [
+        "service tag",
+        "etiqueta de equipo"
+      ],
+      "Tiene_Empleado_Asignado": [
+        "asignado a empleado",
+        "sin empleado"
+      ],
+      "Tiene_Registro_Telefono": [
+        "registro de telefonía",
+        "registro de teléfono"
+      ],
+      "Total_Cartas_Registradas": [
+        "cartas asociadas",
+        "cartas registradas",
+        "cartas responsivas"
+      ]
+    },
+    "businessRules": [
+      "COUNT(*) cuenta equipos actuales. No contar cartas o teléfonos usando COUNT(*) sobre esta vista.",
+      "Para equipos con cartas usar Total_Cartas_Registradas > @cero; sin cartas = @cero, entero 0. No implica carta vigente, firmada ni pendiente.",
+      "Para equipos con registro de telefonía usar Tiene_Registro_Telefono = @registro con entero 1. No cuenta registros sin coincidencia ni acredita una línea activa.",
+      "Departamento y centro de costos se refieren al empleado asignado actualmente; NULL no demuestra ausencia de empleado.",
+      "No confundir Tipo_Equipo (original) con Tipo_Equipo_Catalogo. Cuando importe distinguirlos, solicitar aclaración.",
+      "Las columnas Payroll_Asignado y Nombre_Empleado existen físicamente, pero quedan excluidas de SQL generado: solo se consultarán por mecanismos locales parametrizados y autorizados."
+    ],
+    "limitations": [
+      "No contiene números telefónicos, cuentas, IMEI, importes, estados ni fechas de cartas, documentos, contraseñas o historial detallado.",
+      "Las consultas por Fecha_Creacion se habilitarán solo tras ampliar la política temporal.",
+      "No permite conocer el empleado titular de una carta ni la asignación histórica.",
+      "No usar nombres, nóminas o identificadores de búsqueda procedentes de preguntas privadas en llamadas externas; la ruta local todavía debe implementarse."
+    ]
+  }

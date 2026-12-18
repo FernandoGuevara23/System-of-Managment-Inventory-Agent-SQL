@@ -176,9 +176,11 @@ public sealed class RuntimeApplicationSettings
         var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured));
         EnsureOutsideWebRoot(fullPath);
         var permanentFolder = configuration["Cartas:FirmasArchivo:StorageFolder"];
-        if (!string.IsNullOrWhiteSpace(permanentFolder)
+        var storageSharesInbox = configuration.GetValue<bool>("Cartas:FirmasArchivo:SeleccionManual")
+            && !configuration.GetValue<bool>("Cartas:FirmasArchivo:Enabled");
+        if (!storageSharesInbox && !string.IsNullOrWhiteSpace(permanentFolder)
             && fullPath.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(permanentFolder)), StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("La carpeta de entrada debe ser distinta al almacenamiento permanente de firmas.");
+            throw new ArgumentException("La carpeta de entrada debe ser distinta al almacenamiento con el escáner habilitado.");
         try
         {
             if (!Directory.Exists(fullPath)) throw new ArgumentException("La carpeta no existe o no está accesible desde el servidor.");

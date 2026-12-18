@@ -169,16 +169,52 @@ html[data-theme="dark"] app-root .app-content button:not(
 }
 
 html[data-theme="dark"] app-root .notification-toggle,
-html[data-theme="dark"] app-root .theme-toggle {
+html[data-theme="dark"] app-root .accessibility-toggle {
 	background: #1b2b3e;
 	border-color: #40536b;
 	color: #b6e3cf;
 }
 
 html[data-theme="dark"] app-root .notification-toggle:hover,
-html[data-theme="dark"] app-root .theme-toggle:hover {
+html[data-theme="dark"] app-root .accessibility-toggle:hover {
 	background: #263a50;
 	border-color: #5a8b76;
+}
+
+html[data-theme="dark"] app-root .accessibility-panel {
+	background-color: #172337 !important;
+	border-color: #34445d !important;
+	color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] app-root .accessibility-header h2 {
+	color: #fff !important;
+}
+
+html[data-theme="dark"] app-root .accessibility-body h3 {
+	color: #a7b5c8;
+}
+
+html[data-theme="dark"] app-root .appearance-option,
+html[data-theme="dark"] app-root .text-size-options button {
+	background-color: #1b2b3e !important;
+	border-color: #465873 !important;
+	color: #d5e0ee !important;
+}
+
+html[data-theme="dark"] app-root .text-size-options button.is-active {
+	background-color: #1c3e3b !important;
+	border-color: #70c4a0 !important;
+	color: #d6f5e4 !important;
+}
+
+html[data-theme="dark"] app-root .text-size-options button strong,
+html[data-theme="dark"] app-root .text-size-value {
+	color: #b6e3cf !important;
+}
+
+html[data-theme="dark"] app-root .text-size-value {
+	background-color: #263a50;
 }
 
 html[data-theme="dark"] app-root .notification-panel-header {

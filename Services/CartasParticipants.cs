@@ -39,7 +39,7 @@ public sealed partial class CartasService
             if (S(person["estado"]) == "ENVIADO" && !DateTime.TryParse(S(person["fecha_envio"]), out _)) Invalid();
             if (S(person["estado"]) == "FIRMADA" && !DateTime.TryParse(S(person["fecha_firma"]), out _)) Invalid();
             if (S(person["estado"]) == "FIRMADA" && !DateTime.TryParse(S(person["fecha_envio"]), out _)
-                && !HasAssociatedPdf(s) && !HasLinkedPdf(person) && !HasStoredSignedPdf(person)) Invalid();
+                && !HasAssociatedPdf(s) && !HasAssociatedPdf(person)) Invalid();
             if (Retired(person) && (S(person["estado"]) != "RETIRADO" || !DateTime.TryParse(S(person["fecha_retiro"]), out _) || S(person["motivo_retiro"]) == "")) Invalid();
             if (payroll == c.payroll_titular && Retired(person)) Invalid();
         }
@@ -78,6 +78,8 @@ public sealed partial class CartasService
         {
             participant["pdf_firmado_disponible"] = HasStoredSignedPdf(participant) || OwnerHasOriginalSignedPdf(c, s, S(participant["payroll"]));
             participant["pdf_vinculado"] = LinkDto(participant) ?? (OwnerHasOriginalLinkedPdf(c, s, S(participant["payroll"])) ? LinkDto(s) : null);
+            var manual = UserPdfDto(participant) ?? (OwnerHasOriginalUserPdf(c, s, S(participant["payroll"])) ? UserPdfDto(s) : null);
+            participant["pdf_usuario"] = manual == null ? null : System.Text.Json.JsonSerializer.SerializeToNode(manual, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
             participant["nombre_archivo"] = Individual(s) ? CartaPdf.ParticipantFilename(s, participant) : CartaPdf.Filename(s);
             participant["estado_individual"] = S(participant["estado"]);
             if (c.estado == "CERRADA" && !Retired(participant)) participant["estado"] = "CERRADA";
@@ -351,7 +353,7 @@ public sealed partial class CartasService
             return (JsonNode)(previous?.DeepClone() ?? new JsonObject {
                 ["payroll"] = S(p["payroll"]), ["nombre"] = S(p["nombre"]), ["correo"] = S(p["correo"]),
                 ["rol"] = index == 0 ? "TITULAR" : "COMPARTIDO", ["estado"] = c.estado,
-                ["fecha_envio"] = c.fecha_envio?.ToString("O"), ["fecha_firma"] = c.fecha_firma?.ToString("O"), ["historial"] = new JsonArray()
+                ["fecha_envio"] = c.fecha_envio?.ToString("O"), ["fecha_firma"] = c.fecha_firma?.ToString("O"), ["historial"] = s["historial"]?.DeepClone() ?? new JsonArray()
             });
         }).ToArray());
     }
@@ -391,7 +393,7 @@ public sealed partial class CartasService
                 var existing = c.tipo_carta == "COMPARTIDA" || RegisteredCoResponsibilities(c, s).Count > 0 ? LegacyParticipants(c, s) : new JsonArray(new JsonObject {
                     ["payroll"] = c.payroll_titular, ["nombre"] = c.nombre_titular,
                     ["correo"] = s["titular"]?["correo"]?.DeepClone(), ["rol"] = "TITULAR", ["estado"] = c.estado,
-                    ["fecha_envio"] = c.fecha_envio?.ToString("O"), ["fecha_firma"] = c.fecha_firma?.ToString("O"), ["historial"] = new JsonArray()
+                    ["fecha_envio"] = c.fecha_envio?.ToString("O"), ["fecha_firma"] = c.fecha_firma?.ToString("O"), ["historial"] = s["historial"]?.DeepClone() ?? new JsonArray()
                 });
                 s["pdf_original"] = s.DeepClone();
                 s["participantes"] = existing;
@@ -411,6 +413,8 @@ public sealed partial class CartasService
                     archived["firma_archivo"] = s["firma_archivo"]!.DeepClone();
                 if (!hadIndividualTracking && HasLinkedPdf(s))
                     archived["pdf_vinculado"] = s["pdf_vinculado"]!.DeepClone();
+                if (!hadIndividualTracking && HasUserPdf(s))
+                    archived["pdf_usuario"] = s["pdf_usuario"]!.DeepClone();
                 var oldDocument = PdfVersion(c, s, false);
                 oldDocument["empleado_pdf"] = RegisteredCoResponsibilities(c, s).OfType<JsonObject>()
                     .First(p => S(p["payroll"]) == payroll.ToString()).DeepClone();

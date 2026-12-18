@@ -31,11 +31,12 @@ import { CartaGeneracionComponent } from '../cartas/carta-generacion.component';
 import { matPersonAddAlt1Round } from '@ng-icons/material-icons/round';
 import { phosphorMicrosoftExcelLogoLight } from '@ng-icons/phosphor-icons/light';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 @Component({
   selector: 'app-empleados',
   host: { '[class.dashboard-action]': '!!accionDashboard' },
   standalone: true,
-  imports: [CartaResumenPersonasComponent, CommonModule, ReactiveFormsModule, FormsModule, AlertComponent, ReasignarEquipoComponent, NgIconComponent, CartaGeneracionComponent, SearchClearDirective],
+  imports: [CartaResumenPersonasComponent, CommonModule, ReactiveFormsModule, FormsModule, AlertComponent, ReasignarEquipoComponent, NgIconComponent, CartaGeneracionComponent, SearchClearDirective, SearchHighlightComponent],
   viewProviders: [provideIcons({ remixImageUploadLine, aspectsEdit, phosphorArrowsLeftRightBold, fluentPeopleEditFilled, fluentPersonEdit, matPersonAddAlt1Round, phosphorMicrosoftExcelLogoLight })],
   templateUrl: './empleados.component.html',
   styleUrls: ['./empleados.component.css', '../../../../shared/styles/dashboard-action.css']

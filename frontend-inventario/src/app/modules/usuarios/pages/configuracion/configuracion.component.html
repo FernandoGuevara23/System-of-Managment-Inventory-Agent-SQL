@@ -192,15 +192,14 @@
         <header class="runtime-settings__header">
           <div>
             <h2 id="runtime-folder-settings-title">Configuración de carpeta</h2>
-            <p>Define dónde se reciben los PDFs firmados.</p>
           </div>
         </header>
         @if (errorGuardarCarpeta) { <app-alert type="error" title="No se pudo guardar la carpeta" [message]="errorGuardarCarpeta" [duration]="0" (dismissed)="errorGuardarCarpeta = ''" /> }
-        @if (mensajeGuardarCarpeta) { <p class="runtime-settings__message" role="status">{{ mensajeGuardarCarpeta }}</p> }
+        @if (mensajeGuardarCarpeta) { <app-alert type="success" title="Carpeta guardada" [message]="mensajeGuardarCarpeta" [duration]="5000" (dismissed)="mensajeGuardarCarpeta = ''" /> }
         <div class="runtime-settings__grid">
-          <label class="runtime-settings__wide">Carpeta de entrada de PDFs firmados
+          <label class="runtime-settings__wide">Carpeta compartida de PDFs firmados
             <span class="runtime-settings__folder-input">
-              <input name="signatureFolder" [(ngModel)]="signatureFolder" required maxlength="1024" placeholder="Ruta del servidor" />
+              <input name="signatureFolder" [(ngModel)]="signatureFolder" required maxlength="1024" placeholder="\\servidor\recurso\carpeta" />
               <button type="button" class="runtime-settings__cancel" (click)="abrirExploradorCarpetas()">Explorar carpetas</button>
             </span>
           </label>

@@ -86,20 +86,20 @@
             <div class="line-card-top">
               <span class="line-icon">☎</span>
               <div class="line-card-title">
-                <h2>{{ linea.Numero_Telefono || 'Sin número' }}</h2>
-                <p>{{ linea.Equipo_Registrado === false ? 'Pendiente de vincular a equipo' : linea.Service_Tag }}</p>
+                <h2><app-search-highlight [text]="linea.Numero_Telefono || 'Sin número'" [term]="busquedaControl.value ?? ''" /></h2>
+                <p><app-search-highlight [text]="linea.Equipo_Registrado === false ? 'Pendiente de vincular a equipo' : linea.Service_Tag" [term]="busquedaControl.value ?? ''" /></p>
               </div>
               <span class="status" [class.status-suspended]="linea.Estado === 'Suspendida'">{{ linea.Estado }}</span>
             </div>
             <div class="line-card-info">
-              <span><small>Marca</small><strong>{{ linea.Marca || 'Sin marca' }}</strong></span>
-              <span><small>Modelo</small><strong>{{ linea.Modelo || 'Sin modelo' }}</strong></span>
-              <span><small>Empleado</small><strong>{{ linea.Usuario || 'Sin usuario asignado' }}</strong></span>
-              <span><small>Cuenta</small><strong>{{ linea.Account || 'Sin cuenta' }}</strong></span>
-              <span><small>Centro de costo</small><strong>{{ linea.CC ?? 'Sin CC' }}</strong></span>
+              <span><small>Marca</small><strong><app-search-highlight [text]="linea.Marca || 'Sin marca'" [term]="busquedaControl.value ?? ''" /></strong></span>
+              <span><small>Modelo</small><strong><app-search-highlight [text]="linea.Modelo || 'Sin modelo'" [term]="busquedaControl.value ?? ''" /></strong></span>
+              <span><small>Empleado</small><strong><app-search-highlight [text]="linea.Usuario || 'Sin usuario asignado'" [term]="busquedaControl.value ?? ''" /></strong></span>
+              <span><small>Cuenta</small><strong><app-search-highlight [text]="linea.Account || 'Sin cuenta'" [term]="busquedaControl.value ?? ''" /></strong></span>
+              <span><small>Centro de costo</small><strong><app-search-highlight [text]="linea.CC ?? 'Sin CC'" [term]="busquedaControl.value ?? ''" /></strong></span>
             </div>
             <div class="line-card-bottom">
-              <span>{{ linea.Payroll || 'Sin Payroll' }}</span>
+              <span><app-search-highlight [text]="linea.Payroll || 'Sin Payroll'" [term]="busquedaControl.value ?? ''" /></span>
               <strong>{{ linea.Total_cuenta === null ? 'Sin importe' : (linea.Total_cuenta | currency:'MXN':'symbol':'1.0-2') }}</strong>
             </div>
           </button>

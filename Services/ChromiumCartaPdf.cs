@@ -9,7 +9,7 @@ namespace TRG2._0_VNET.Services;
 
 public sealed class ChromiumCartaPdf(IConfiguration configuration) : ICartaPdf, IDisposable
 {
-    // Private, bounded cache: PDFs never go to wwwroot or a shared disk cache.
+
     private readonly long cacheLimit = Math.Clamp(configuration.GetValue<int?>("Cartas:PdfCache:MaxMegabytes") ?? 64, 1, 512) * 1024L * 1024;
     private readonly TimeSpan cacheLifetime = TimeSpan.FromMinutes(Math.Clamp(configuration.GetValue<int?>("Cartas:PdfCache:Minutes") ?? 30, 1, 1440));
     private readonly bool cacheEnabled = configuration.GetValue<bool?>("Cartas:PdfCache:Enabled") ?? true;
@@ -34,10 +34,35 @@ public sealed class ChromiumCartaPdf(IConfiguration configuration) : ICartaPdf, 
     public bool Available => Browser != null;
     public string Html(JsonObject s)
     {
-        var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cartas", "FO-ITS-005_IT_Asset_Agreement_R04.html"));
+        var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cartas", "FO-ITS-005_IT_Asset_Agreement_R04_Nuevo_v12.html"));
         var person = s["empleado_pdf"] as JsonObject ?? s["titular"] as JsonObject ?? new(); var signatures = s["firmas"] as JsonObject ?? new();
+        var equipment = s["equipo"] as JsonObject ?? new();
         var people = (s["co_responsables"] as JsonArray)?.OfType<JsonObject>().ToArray() ?? [];
-        var map = new Dictionary<string, string> { ["full_name"] = s["empleado_pdf"] is JsonObject ? CartasService.S(person["nombre"]) : CartasService.Pick(s, "nombre_titular") is { Length: > 0 } name ? name : CartasService.S(person["nombre"]), ["employee_number"] = s["empleado_pdf"] is JsonObject ? CartasService.S(person["payroll"]) : CartasService.Pick(s, "payroll_titular") is { Length: > 0 } payroll ? payroll : CartasService.S(person["payroll"]), ["position"] = CartasService.S(person["position"]), ["department"] = CartasService.S(person["department"]), ["brand_model"] = CartasService.Pick(s, "brand_model") is { Length: > 0 } brand ? brand : $"{CartasService.S(s["marca"])} {CartasService.S(s["modelo"])}".Trim(), ["hardware_description"] = CartasService.S(s["hardware_description"]), ["accessories"] = CartasService.S(s["accesorios"]), ["notes"] = s.ContainsKey("notas_pdf") ? CartasService.S(s["notas_pdf"]) : CartasService.S(s["formato_participante_version"]) == "3" ? "" : CartasService.S(s["formato_participante_version"]) == "2" ? CartasService.OwnerNotes(s) : people.Length > 0 ? CartasService.Notes(people) : CartasService.Pick(s, "notas", "observaciones"), ["assignment_date"] = CartasService.S(s["fecha_asignacion"]) is { Length: > 0 } date ? date : "Not recorded" };
+        var hardware = CartasService.Pick(s, "hardware_description");
+        var deviceType = CartasService.Pick(s, "device_type") is { Length: > 0 } type ? type : CartasService.S(equipment["device_type"]);
+        var isPhone = CartasService.Phone(deviceType);
+        var employeeNumber = CartasService.S(person["payroll"]);
+        var brandModel = CartasService.Pick(s, "brand_model") is { Length: > 0 } brand ? brand : $"{CartasService.S(s["marca"])} {CartasService.S(s["modelo"])}".Trim();
+        var mac = CartasService.Pick(s, "mac") is { Length: > 0 } macAddress ? macAddress : CartasService.Pick(equipment, "mac");
+        if (mac == "") mac = HardwareValue(hardware, "MAC");
+        var imei = CartasService.Pick(s, "imei") is { Length: > 0 } deviceImei ? deviceImei : CartasService.Pick(equipment, "imei");
+        var phoneNumber = CartasService.Pick(s, "numero_telefono") is { Length: > 0 } number ? number : CartasService.Pick(equipment, "numero_telefono");
+        if (phoneNumber == "") phoneNumber = HardwareValue(hardware, "Numero de celular");
+        var map = new Dictionary<string, string> {
+            ["full_name"] = CartasService.Pick(person, "nombre") is { Length: > 0 } personName ? personName : CartasService.Pick(s, "nombre_titular"),
+            ["employee_number"] = employeeNumber.Length > 0 ? employeeNumber : CartasService.Pick(s, "payroll_titular"),
+            ["position"] = CartasService.Pick(person, "position") is { Length: > 0 } position ? position : CartasService.S(s["position"]),
+            ["department"] = CartasService.Pick(person, "department") is { Length: > 0 } department ? department : CartasService.S(s["department"]),
+            ["brand_model"] = brandModel,
+            ["hardware_description"] = deviceType,
+            ["accessories"] = CartasService.Pick(s, "accesorios") is { Length: > 0 } accessories ? accessories : CartasService.S(equipment["accesorios"]),
+            ["serial_number"] = CartasService.Pick(s, "service_tag") is { Length: > 0 } serviceTag ? serviceTag : CartasService.S(equipment["service_tag"]),
+            ["mac_imei"] = isPhone ? imei : mac,
+            ["hostname"] = isPhone ? "" : CartasService.Pick(s, "hostname") is { Length: > 0 } hostname ? hostname : CartasService.S(equipment["hostname"]),
+            ["cell_phone_number"] = isPhone ? phoneNumber : "",
+            ["notes"] = s.ContainsKey("notas_pdf") ? CartasService.S(s["notas_pdf"]) : CartasService.S(s["formato_participante_version"]) == "3" ? "" : CartasService.S(s["formato_participante_version"]) == "2" ? CartasService.OwnerNotes(s) : people.Length > 0 ? CartasService.Notes(people) : CartasService.Pick(s, "notas", "observaciones"),
+            ["assignment_date"] = CartasService.S(s["fecha_asignacion"]) is { Length: > 0 } date ? date : "Not recorded"
+        };
         html = Regex.Replace(html, @"\{\{\s*(.*?)\s*\}\}", m => {
             var expression = m.Groups[1].Value;
             var match = Regex.Match(expression, @"^firmas\.get\('([^']+)', ''\)$");
@@ -46,10 +71,15 @@ public sealed class ChromiumCartaPdf(IConfiguration configuration) : ICartaPdf, 
         });
         return html;
     }
+
+    private static string HardwareValue(string hardware, string label)
+    {
+        var match = Regex.Match(hardware, $@"(?:^|\r?\n)\s*{Regex.Escape(label)}:\s*([^\r\n]+)", RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[1].Value.Trim() : "";
+    }
     public async Task<byte[]> Render(JsonObject snapshot)
     {
-        // Read and resolve the template before looking up the cache: template edits,
-        // signer, equipment, notes and current participant changes affect the key.
+     
         var html = Html(snapshot);
         if (!cacheEnabled) return await RenderHtml(html);
         var identity = new JsonObject {

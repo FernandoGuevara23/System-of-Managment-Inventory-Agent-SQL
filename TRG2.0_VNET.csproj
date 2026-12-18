@@ -25,6 +25,51 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
   </ItemGroup>
 
+	<ItemGroup>
+	<Compile Remove="Archivos_Agente\AgentController.cs" />
+	<Compile Remove="Archivos_Agente\Agente\**\*.cs" />
+	<Compile Remove="Archivos_Agente\DTOs\Agente\**\*.cs" />
+  </ItemGroup>
 
+  <ItemGroup><Content Include="Cartas/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+	<ItemGroup>
+		<None Update="Archivos_Agente\Prompts\sql-generation.txt">
+		  <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+		  <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+		</None>
+	</ItemGroup>
+  <ItemGroup>
+    <Folder Include="Database\Migrations\" />
+  </ItemGroup>
+	<ItemGroup>
+	  <Content Update="Archivos_Agente\Knowledge\catalog.json">
+	    <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+	  </Content>
+	  <Content Update="Archivos_Agente\Knowledge\inventario.json">
+	    <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+	  </Content>
+	  <Content Update="Archivos_Agente\Knowledge\movimientos.json">
+	    <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+	  </Content>
+	</ItemGroup>
 </Project>
 

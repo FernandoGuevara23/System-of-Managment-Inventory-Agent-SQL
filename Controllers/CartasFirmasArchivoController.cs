@@ -44,6 +44,12 @@ public sealed class CartasFirmasArchivoController(SignatureFolderMonitor monitor
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
         { logger.LogError(e, "No se pudo consultar la carpeta de firmas"); return Conflict(new { success = false, error = "Revisa la ruta de firmas configurada en el servidor." }); }
     }
+    [HttpGet("opciones-carga-directa")]
+    public IActionResult DirectUploadOptions() => Ok(new
+    {
+        success = true,
+        data = new { enabled = true, maxFileBytes = monitor.MaxUploadBytes }
+    });
     [HttpGet("destinos")]
     public IActionResult Destinations([FromQuery] string? folder)
     {
@@ -67,15 +73,17 @@ public sealed class CartasFirmasArchivoController(SignatureFolderMonitor monitor
     [RequestSizeLimit(260 * 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = 260 * 1024 * 1024)]
     public async Task<IActionResult> UploadForCard(int id, [FromForm] IFormFile? archivo, [FromForm] string? payroll,
-        [FromForm] string? destino, CancellationToken token)
+        CancellationToken token)
     {
         var actor = User.FindFirstValue(ClaimTypes.Name);
         if (string.IsNullOrWhiteSpace(actor)) return Unauthorized(new { success = false, error = "Inicia sesión para subir el PDF firmado." });
         if (archivo == null) return BadRequest(new { success = false, error = "Selecciona un archivo PDF." });
         try
         {
-            var card = await monitor.StoreForCard(archivo, actor, destino, token,
-                (folder, _, stream, ct) => cards.AttachSignedPdf(id, payroll, archivo.FileName, folder, stream, actor, ct));
+            if (archivo.Length < 10 || archivo.Length > monitor.MaxUploadBytes)
+                throw new CartaException($"El PDF debe contener información y no superar {monitor.MaxUploadBytes / 1024 / 1024} MB.", 413);
+            await using var stream = archivo.OpenReadStream();
+            var card = await cards.AttachSignedPdf(id, payroll, archivo.FileName, "", stream, actor, token);
             return Ok(new { success = true, data = new { nombre = archivo.FileName, carta = await cards.DtoWithEmails(card) } });
         }
         catch (CartaException e) { return StatusCode(e.Status, new { success = false, error = e.Message }); }

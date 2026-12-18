@@ -7,16 +7,17 @@
     <div class="header-actions">
       <button type="button" class="btn-primary" (click)="alternarFormulario()" [attr.aria-label]="mostrarFormulario ? 'Cancelar nuevo empleado' : 'Agregar empleado'">
         @if (mostrarFormulario) {
-          <span>Cancelar</span>
+        <span>Cancelar</span>
         } @else {
-          <ng-icon name="matPersonAddAlt1Round" size="1.25em" aria-hidden="true"></ng-icon>
-          <span>Nuevo empleado</span>
+        <ng-icon name="matPersonAddAlt1Round" size="1.25em" aria-hidden="true"></ng-icon>
+        <span>Nuevo empleado</span>
         }
       </button>
       <button type="button" class="btn-secondary" (click)="CargarEmpleadosExcel()" [disabled]="cargandoExcel" aria-label="Importar empleados desde Excel">
         <ng-icon name="phosphorMicrosoftExcelLogoLight" size="1.25em" aria-hidden="true"></ng-icon>
         <span>Importar Excel</span>
       </button>
+
     </div>
   </header>
   @if (accionAcceso === 'editar') { <p role="status">Selecciona el empleado que deseas editar. <button type="button" (click)="accionAcceso = ''">Cancelar acceso</button></p> }
@@ -40,179 +41,183 @@
   }
   @if (cargandoDashboard) { <p role="status">Cargando empleado…</p> }
   @if (mensaje) {
-    <app-alert [type]="tipoMensaje" title="Operación completada" [message]="mensaje" (dismissed)="mensaje = ''" />
+  <app-alert [type]="tipoMensaje" title="Operación completada" [message]="mensaje" (dismissed)="mensaje = ''" />
   }
   @if (error) {
-    <app-alert type="error" title="No se pudo completar la operación" [message]="error" (dismissed)="error = ''" />
+  <app-alert type="error" title="No se pudo completar la operación" [message]="error" (dismissed)="error = ''" />
   }
 
   @if (archivoExcel) {
-    <dialog #excelDialog class="excel-preview" aria-labelledby="excel-preview-title" (cancel)="cerrarDialogoExcel($event)" [attr.aria-busy]="cargandoExcel">
-      <header class="excel-header">
-        <div class="excel-file-icon"><ng-icon name="phosphorMicrosoftExcelLogoLight" size="1.7rem" aria-hidden="true" /></div>
-        <div class="excel-heading"><h2 id="excel-preview-title">Carga Masiva de Empleados</h2><p>{{ archivoExcel.name }}</p></div>
-        <button type="button" class="excel-close" aria-label="Cerrar importación" [disabled]="cargandoExcel" (click)="cancelarExcel()">×</button>
-      </header>
-      <div class="excel-body">
-        @if (cargandoExcel) {
-          <div class="excel-notice" role="status"><span class="excel-spinner" aria-hidden="true"></span>{{ vistaPreviaExcel ? 'Guardando empleados, departamentos y managers…' : 'Revisando empleados y departamentos…' }}</div>
-        }
-        @if (error) { <div class="excel-notice excel-notice--error" role="alert">{{ error }}</div> }
-        @if (vistaPreviaExcel; as preview) {
-          <div class="excel-summary">
-            <article class="excel-summary-card"><span class="excel-dot excel-dot--new"></span><div><strong>{{ preview.nuevos }}</strong><span>Empleados nuevos</span></div></article>
-            <article class="excel-summary-card"><span class="excel-dot excel-dot--update"></span><div><strong>{{ preview.actualizados }}</strong><span>Empleados con cambios</span></div></article>
-          </div>
-          @if (preview.departamentos?.length) {
-            <div class="excel-table-heading"><h3>Departamentos y managers</h3></div>
-            <p class="excel-footnote">Cada empleado conserva el manager de su fila. También se guardará una referencia por departamento; si hay varios managers, elige cuál usar como referencia.</p>
-            <div class="excel-preview-scroll" tabindex="0" aria-label="Cambios de departamentos y managers">
-              <table class="excel-department-table">
-                <thead><tr><th>Estado</th><th>Departamento</th><th>Managers en empleados</th><th>Referencia actual</th><th>Referencia a guardar</th></tr></thead>
-                <tbody>
-                  @for (departamento of preview.departamentos; track departamento.departamento) {
-                    <tr>
-                      <td><span class="excel-badge" [class.excel-badge--new]="departamento.accion === 'Nuevo'">{{ departamento.accion === 'Nuevo' ? 'Nuevo' : 'Cambio' }}</span></td>
-                      <td><strong>{{ departamento.departamento }}</strong></td>
-                      <td>{{ departamento.managers.join(' · ') || 'Sin manager' }}</td>
-                      <td>{{ departamento.referenciaActual || 'Sin referencia' }}</td>
-                      <td>
-                        @if (departamento.referenciaEditable && departamento.managers.length > 1) {
-                          <select class="excel-manager-select" [ngModel]="departamento.referenciaPropuesta ?? ''" (ngModelChange)="elegirReferenciaExcel(departamento, $event)" [ngModelOptions]="{ standalone: true }" [disabled]="cargandoExcel" [attr.aria-label]="'Referencia de ' + departamento.departamento" [attr.aria-invalid]="!departamento.referenciaPropuesta" required>
-                            <option value="">Selecciona un manager</option>
-                            @for (manager of departamento.managers; track manager) { <option [value]="manager">{{ manager }}</option> }
-                          </select>
-                        } @else { <strong>{{ departamento.referenciaPropuesta || 'Sin referencia' }}</strong> }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          } @else if (preview.departamentosNuevos.length) {
-            <div class="excel-departments"><strong>Departamentos nuevos</strong><div>@for (nombre of preview.departamentosNuevos; track nombre) { <span>{{ nombre }}</span> }</div></div>
-          }
-          @if (preview.errores > 0) {
-            <div class="excel-notice excel-notice--error" role="alert"><strong>{{ preview.errores }} filas por corregir.</strong> {{ bloqueoExcel }} No se ha guardado ningún cambio.</div>
-          } @else if (referenciasPorElegirExcel > 0) {
-            <div class="excel-notice" role="status">{{ bloqueoExcel }} Esta elección no cambia el manager de los empleados.</div>
-          } @else if (cambiosExcel === 0) {
-            <div class="excel-empty"><span aria-hidden="true">✓</span><h3>Todo está actualizado</h3><p>No hay cambios de empleados ni departamentos que guardar.</p></div>
-          }
-          @if (filasExcelVisibles.length) {
-            <div class="excel-table-heading"><h3>Detalle de la carga</h3></div>
-            <div class="excel-preview-scroll" tabindex="0" aria-label="Empleados a importar">
-              <table>
-                <thead><tr><th>Estado</th><th>Empleado</th><th>User Name</th><th>Departamento</th><th>Manager</th></tr></thead>
-                <tbody>
-                  @for (fila of filasExcelVisibles; track fila.fila) {
-                    <tr>
-                      <td><span class="excel-badge" [class.excel-badge--new]="fila.accion === 'Nuevo'" [class.excel-badge--error]="!!fila.error">{{ fila.error ? 'Revisar' : fila.accion === 'Nuevo' ? 'Nuevo' : 'Cambio' }}</span></td>
-                      <td><strong>{{ fila.nombre || 'Sin nombre' }}</strong><small>Nómina {{ fila.payroll ?? '—' }} · Fila {{ fila.fila }}</small>@if (fila.error) { <p class="excel-row-error">{{ fila.error }}</p> }</td>
-                      <td>{{ fila.usuario || '—' }}</td><td>{{ fila.departamento || '—' }}</td><td>{{ fila.manager || '—' }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+  <dialog #excelDialog class="excel-preview" aria-labelledby="excel-preview-title" (cancel)="cerrarDialogoExcel($event)" [attr.aria-busy]="cargandoExcel">
+    <header class="excel-header">
+      <div class="excel-file-icon"><ng-icon name="phosphorMicrosoftExcelLogoLight" size="1.7rem" aria-hidden="true" /></div>
+      <div class="excel-heading"><h2 id="excel-preview-title">Carga Masiva de Empleados</h2><p>{{ archivoExcel.name }}</p></div>
+      <button type="button" class="excel-close" aria-label="Cerrar importación" [disabled]="cargandoExcel" (click)="cancelarExcel()">×</button>
+    </header>
+    <div class="excel-body">
+      @if (cargandoExcel) {
+      <div class="excel-notice" role="status"><span class="excel-spinner" aria-hidden="true"></span>{{ vistaPreviaExcel ? 'Guardando empleados, departamentos y managers…' : 'Revisando empleados y departamentos…' }}</div>
+      }
+      @if (error) { <div class="excel-notice excel-notice--error" role="alert">{{ error }}</div> }
+      @if (vistaPreviaExcel; as preview) {
+      <div class="excel-summary">
+        <article class="excel-summary-card"><span class="excel-dot excel-dot--new"></span><div><strong>{{ preview.nuevos }}</strong><span>Empleados nuevos</span></div></article>
+        <article class="excel-summary-card"><span class="excel-dot excel-dot--update"></span><div><strong>{{ preview.actualizados }}</strong><span>Empleados con cambios</span></div></article>
+      </div>
+      @if (preview.departamentos?.length) {
+      <div class="excel-table-heading"><h3>Departamentos y managers</h3></div>
+      <p class="excel-footnote">Cada empleado conserva el manager de su fila. También se guardará una referencia por departamento; si hay varios managers, elige cuál usar como referencia.</p>
+      <div class="excel-preview-scroll" tabindex="0" aria-label="Cambios de departamentos y managers">
+        <table class="excel-department-table">
+          <thead><tr><th>Estado</th><th>Departamento</th><th>Managers en empleados</th><th>Referencia actual</th><th>Referencia a guardar</th></tr></thead>
+          <tbody>
+            @for (departamento of preview.departamentos; track departamento.departamento) {
+            <tr>
+              <td><span class="excel-badge" [class.excel-badge--new]="departamento.accion === 'Nuevo'">{{ departamento.accion === 'Nuevo' ? 'Nuevo' : 'Cambio' }}</span></td>
+              <td><strong>{{ departamento.departamento }}</strong></td>
+              <td>{{ departamento.managers.join(' · ') || 'Sin manager' }}</td>
+              <td>{{ departamento.referenciaActual || 'Sin referencia' }}</td>
+              <td>
+                @if (departamento.referenciaEditable && departamento.managers.length > 1) {
+                <select class="excel-manager-select" [ngModel]="departamento.referenciaPropuesta ?? ''" (ngModelChange)="elegirReferenciaExcel(departamento, $event)" [ngModelOptions]="{ standalone: true }" [disabled]="cargandoExcel" [attr.aria-label]="'Referencia de ' + departamento.departamento" [attr.aria-invalid]="!departamento.referenciaPropuesta" required>
+                  <option value="">Selecciona un manager</option>
+                  @for (manager of departamento.managers; track manager) {
+                  <option [value]="manager">{{ manager }}</option> }
+                </select>
+                } @else { <strong>{{ departamento.referenciaPropuesta || 'Sin referencia' }}</strong> }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @else if (preview.departamentosNuevos.length) {
+      <div class="excel-departments"><strong>Departamentos nuevos</strong><div>@for (nombre of preview.departamentosNuevos; track nombre) { <span>{{ nombre }}</span> }</div></div>
+      }
+      @if (preview.errores > 0) {
+      <div class="excel-notice excel-notice--error" role="alert"><strong>{{ preview.errores }} filas por corregir.</strong> {{ bloqueoExcel }} No se ha guardado ningún cambio.</div>
+      } @else if (referenciasPorElegirExcel > 0) {
+      <div class="excel-notice" role="status">{{ bloqueoExcel }} Esta elección no cambia el manager de los empleados.</div>
+      } @else if (cambiosExcel === 0) {
+      <div class="excel-empty"><span aria-hidden="true">✓</span><h3>Todo está actualizado</h3><p>No hay cambios de empleados ni departamentos que guardar.</p></div>
+      }
+      @if (filasExcelVisibles.length) {
+      <div class="excel-table-heading"><h3>Detalle de la carga</h3></div>
+      <div class="excel-preview-scroll" tabindex="0" aria-label="Empleados a importar">
+        <table>
+          <thead><tr><th>Estado</th><th>Empleado</th><th>User Name</th><th>Departamento</th><th>Manager</th></tr></thead>
+          <tbody>
+            @for (fila of filasExcelVisibles; track fila.fila) {
+            <tr>
+              <td><span class="excel-badge" [class.excel-badge--new]="fila.accion === 'Nuevo'" [class.excel-badge--error]="!!fila.error">{{ fila.error ? 'Revisar' : fila.accion === 'Nuevo' ? 'Nuevo' : 'Cambio' }}</span></td>
+              <td><strong>{{ fila.nombre || 'Sin nombre' }}</strong><small>Nómina {{ fila.payroll ?? '—' }} · Fila {{ fila.fila }}</small>@if (fila.error) { <p class="excel-row-error">{{ fila.error }}</p> }</td>
+              <td>{{ fila.usuario || '—' }}</td>
+              <td>{{ fila.departamento || '—' }}</td>
+              <td>{{ fila.manager || '—' }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+      }
+    </div>
+    <footer class="excel-footer">
+      <span>{{ (vistaPreviaExcel?.nuevos ?? 0) + (vistaPreviaExcel?.actualizados ?? 0) }} empleados · {{ cambiosDepartamentosExcel }} departamentos por guardar</span>
+      <div>
+        <button type="button" class="btn-secondary" [disabled]="cargandoExcel" (click)="cancelarExcel()">{{ vistaPreviaExcel && cambiosExcel === 0 && !vistaPreviaExcel.errores ? 'Cerrar' : 'Cancelar' }}</button>
+        @if (vistaPreviaExcel && cambiosExcel > 0) {
+        <button type="button" class="btn-primary" data-testid="confirmar-importacion" [disabled]="cargandoExcel || !!bloqueoExcel" [attr.title]="bloqueoExcel || null" (click)="confirmarExcel()">{{ cargandoExcel ? 'Guardando…' : 'Confirmar importación' }}</button>
         }
       </div>
-      <footer class="excel-footer">
-        <span>{{ (vistaPreviaExcel?.nuevos ?? 0) + (vistaPreviaExcel?.actualizados ?? 0) }} empleados · {{ cambiosDepartamentosExcel }} departamentos por guardar</span>
-        <div>
-          <button type="button" class="btn-secondary" [disabled]="cargandoExcel" (click)="cancelarExcel()">{{ vistaPreviaExcel && cambiosExcel === 0 && !vistaPreviaExcel.errores ? 'Cerrar' : 'Cancelar' }}</button>
-          @if (vistaPreviaExcel && cambiosExcel > 0) {
-            <button type="button" class="btn-primary" data-testid="confirmar-importacion" [disabled]="cargandoExcel || !!bloqueoExcel" [attr.title]="bloqueoExcel || null" (click)="confirmarExcel()">{{ cargandoExcel ? 'Guardando…' : 'Confirmar importación' }}</button>
-          }
-        </div>
-      </footer>
-    </dialog>
+    </footer>
+  </dialog>
   }
 
   @if (mostrarFormulario) {
-    <div class="modal-backdrop">
-      <section class="create-modal" role="dialog" aria-modal="true" aria-labelledby="new-employee-title" (click)="$event.stopPropagation()">
-        <header class="modal-header">
-          <h2 id="new-employee-title">Nuevo empleado</h2>
-          <button type="button" class="modal-close" aria-label="Cerrar" (click)="alternarFormulario()">×</button>
-        </header>
-        <form [formGroup]="empleadoForm" (ngSubmit)="guardarEmpleado()" class="form-grid">
-          <div class="field-full photo-upload-field">
-            <label for="employee-photo">Foto de perfil</label>
-            <button class="photo-upload-button" type="button" (click)="fotoInput.click()">
-              <ng-icon name="remixImageUploadLine" size="2em" aria-hidden="true"></ng-icon>
-              <span>Seleccionar foto</span>
-            </button>
-            <input #fotoInput id="employee-photo" class="photo-upload-input" type="file" (change)="seleccionarFoto($event)" accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-label="Seleccionar foto de perfil">
-            @if (accionDashboard && fotoSeleccionada) {
-              <img [src]="fotoSeleccionada" alt="Vista previa de la foto de perfil" class="dashboard-photo-preview">
-            }
-          </div>
-          @if (fotoSeleccionada && !accionDashboard) {
-          <div class="preview-container">
-            <img [src]="fotoSeleccionada" alt="Vista previa" class="preview-image">
-          </div>
+  <div class="modal-backdrop">
+    <section class="create-modal" role="dialog" aria-modal="true" aria-labelledby="new-employee-title" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h2 id="new-employee-title">Nuevo empleado</h2>
+        <button type="button" class="modal-close" aria-label="Cerrar" (click)="alternarFormulario()">×</button>
+      </header>
+      <form [formGroup]="empleadoForm" (ngSubmit)="guardarEmpleado()" class="form-grid">
+        <div class="field-full photo-upload-field">
+          <label for="employee-photo">Foto de perfil</label>
+          <button class="photo-upload-button" type="button" (click)="fotoInput.click()">
+            <ng-icon name="remixImageUploadLine" size="2em" aria-hidden="true"></ng-icon>
+            <span>Seleccionar foto</span>
+          </button>
+          <input #fotoInput id="employee-photo" class="photo-upload-input" type="file" (change)="seleccionarFoto($event)" accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-label="Seleccionar foto de perfil">
+          @if (accionDashboard && fotoSeleccionada) {
+          <img [src]="fotoSeleccionada" alt="Vista previa de la foto de perfil" class="dashboard-photo-preview">
           }
-          <label [class.field-full]="!accionDashboard">Payroll<input type="number" formControlName="payroll"></label>
-          <label [class.field-full]="!accionDashboard">Nombre completo<input type="text" formControlName="full_name" (input)="normalizarNombre($event, empleadoForm, 'full_name')"></label>
-          <label>Usuario <input type="text" formControlName="user_name"></label>
-          <label>Correo <input type="email" formControlName="correo"></label>
-          <label>Departamento<select formControlName="departament" (change)="cambiarDepartamento($event)"><option value="">Seleccione</option>@for (departamento of departamentos; track departamento.Id) {<option [value]="departamento.Nombre_Departamento">{{ departamento.Nombre_Departamento }}</option>}</select></label>
-          <label>Puesto<input type="text" formControlName="position"></label>
-          <label>Área<input type="text" formControlName="area"></label>
-          <label>OUnit<input type="text" formControlName="ounit"></label>
-          <label>Manager<input type="text" formControlName="manager" maxlength="50" placeholder="Responsable del departamento (editable)"></label>
-          <label>CC<input type="number" formControlName="cc"></label>
-          @if (error && !accionDashboard) { <p class="edit-error field-full" role="alert">{{ error }}</p> }
-          @if (!accionDashboard) {
-            <div class="form-actions field-full"><button class="btn-secondary" type="button" [disabled]="guardandoEmpleado" (click)="alternarFormulario()">Cancelar</button><button class="btn-primary" type="submit" [disabled]="guardandoEmpleado">{{ guardandoEmpleado ? 'Guardando…' : 'Guardar' }}</button></div>
-          }
-        </form>
-      </section>
-    </div>
+        </div>
+        @if (fotoSeleccionada && !accionDashboard) {
+        <div class="preview-container">
+          <img [src]="fotoSeleccionada" alt="Vista previa" class="preview-image">
+        </div>
+        }
+        <label [class.field-full]="!accionDashboard">Payroll<input type="number" formControlName="payroll"></label>
+        <label [class.field-full]="!accionDashboard">Nombre completo<input type="text" formControlName="full_name" (input)="normalizarNombre($event, empleadoForm, 'full_name')"></label>
+        <label>Usuario <input type="text" formControlName="user_name"></label>
+        <label>Correo <input type="email" formControlName="correo"></label>
+        <label>Departamento<select formControlName="departament" (change)="cambiarDepartamento($event)"><option value="">Seleccione</option>@for (departamento of departamentos; track departamento.Id) {<option [value]="departamento.Nombre_Departamento">{{ departamento.Nombre_Departamento }}</option>}</select></label>
+        <label>Puesto<input type="text" formControlName="position"></label>
+        <label>Área<input type="text" formControlName="area"></label>
+        <label>OUnit<input type="text" formControlName="ounit"></label>
+        <label>Manager<input type="text" formControlName="manager" maxlength="50" placeholder="Responsable del departamento (editable)"></label>
+        <label>CC<input type="number" formControlName="cc"></label>
+        @if (error && !accionDashboard) { <p class="edit-error field-full" role="alert">{{ error }}</p> }
+        @if (!accionDashboard) {
+        <div class="form-actions field-full"><button class="btn-secondary" type="button" [disabled]="guardandoEmpleado" (click)="alternarFormulario()">Cancelar</button><button class="btn-primary" type="submit" [disabled]="guardandoEmpleado">{{ guardandoEmpleado ? 'Guardando…' : 'Guardar' }}</button></div>
+        }
+      </form>
+    </section>
+  </div>
   }
 
   @if (!accionDashboard) {
   @if (empleados.length === 0) {
-    <p class="empty-state">No hay empleados registrados.</p>
+  <p class="empty-state">No hay empleados registrados.</p>
   } @else if (empleadosFiltrados().length === 0) {
-    <p class="empty-state">No se encontraron empleados.</p>
+  <p class="empty-state">No se encontraron empleados.</p>
   } @else {
-    <section class="cards-grid" aria-label="Lista de empleados">
-      @for (empleado of empleadosDePagina(); track empleado.Payroll) {
-        <button type="button" class="emp-card" (click)="seleccionarEmpleado(empleado)">
-          <div class="card-top">
-            <div class="avatar profile-link" [class.inactive]="!empleado.Estado" (click)="editarEmpleado(empleado); $event.stopPropagation()" role="link" tabindex="0" (keydown.enter)="editarEmpleado(empleado)">
-              @if (empleado.Foto_URL && !fotosNoDisponibles.has(empleado.Payroll)) { <img [src]="obtenerUrlFoto(empleado.Foto_URL)" [alt]="'Foto de ' + empleado.Full_Name" (error)="marcarFotoNoDisponible(empleado.Payroll)"> }
-              @else { {{ iniciales(empleado) }} }
-            </div>
-            <div><h2 class="card-name profile-link" (click)="editarEmpleado(empleado); $event.stopPropagation()" role="link" tabindex="0" (keydown.enter)="editarEmpleado(empleado)">{{ empleado.Full_Name }}</h2><p class="card-sub">{{ empleado.Payroll || 'Sin payroll' }}</p></div>
-          <div style="text-align: right;">
-            <strong class="depto-tag">Equipos:{{ ContarEquiposAsignados(empleado)  }}</strong>
-          </div>
-          </div>
-          <div class="card-mid"><span class="depto-tag">{{ empleado.Departament || 'Sin departamento' }}</span>
-          <span class="status" [class.inactive-status]="!empleado.Estado">{{ empleado.Estado ? 'Activo' : 'Inactivo' }}</span> 
+  <section class="cards-grid" aria-label="Lista de empleados">
+    @for (empleado of empleadosDePagina(); track empleado.Payroll) {
+    <button type="button" class="emp-card" (click)="seleccionarEmpleado(empleado)">
+      <div class="card-top">
+        <div class="avatar profile-link" [class.inactive]="!empleado.Estado" (click)="editarEmpleado(empleado); $event.stopPropagation()" role="link" tabindex="0" (keydown.enter)="editarEmpleado(empleado)">
+          @if (empleado.Foto_URL && !fotosNoDisponibles.has(empleado.Payroll)) { <img [src]="obtenerUrlFoto(empleado.Foto_URL)" [alt]="'Foto de ' + empleado.Full_Name" (error)="marcarFotoNoDisponible(empleado.Payroll)"> }
+          @else { {{ iniciales(empleado) }} }
         </div>
-          <div class="card-bot"><span class="emp-id"> {{ empleado.Position  || 'Sin puesto' }} Correo: {{ empleado.Correo || 'Sin correo' }} CC:{{ empleado.CC || 'Sin CC' }}</span></div>
-        </button>
-      }
-    </section>
+        <div><h2 class="card-name profile-link" (click)="editarEmpleado(empleado); $event.stopPropagation()" role="link" tabindex="0" (keydown.enter)="editarEmpleado(empleado)"><app-search-highlight [text]="empleado.Full_Name" [term]="busquedaControl.value ?? ''" /></h2><p class="card-sub"><app-search-highlight [text]="empleado.Payroll || 'Sin payroll'" [term]="busquedaControl.value ?? ''" /></p></div>
+        <div style="text-align: right;">
+          <strong class="depto-tag">Equipos:{{ ContarEquiposAsignados(empleado)  }}</strong>
+        </div>
+      </div>
+      <div class="card-mid">
+        <span class="depto-tag"><app-search-highlight [text]="empleado.Departament || 'Sin departamento'" [term]="busquedaControl.value ?? ''" /></span>
+        <span class="status" [class.inactive-status]="!empleado.Estado">{{ empleado.Estado ? 'Activo' : 'Inactivo' }}</span>
+      </div>
+      <div class="card-bot"><span class="emp-id"><app-search-highlight [text]="(empleado.Position || 'Sin puesto') + ' Correo: ' + (empleado.Correo || 'Sin correo') + ' CC:' + (empleado.CC || 'Sin CC')" [term]="busquedaControl.value ?? ''" /></span></div>
+    </button>
+    }
+  </section>
   }
 
   @if (totalEmpleadosFiltrados > 0) {
-    <nav class="employee-pagination" aria-label="Paginación de empleados">
-      <span aria-live="polite">
-        Mostrando {{ (paginaActual - 1) * empleadosPorPagina + 1 }}–{{ (paginaActual - 1) * empleadosPorPagina + empleadosDePagina().length }}
-        de {{ totalEmpleadosFiltrados }}
-      </span>
-      <div>
-        <button type="button" class="btn-secondary" [disabled]="paginaActual <= 1" (click)="cambiarPagina(paginaActual - 1)">Anterior</button>
-        <span>Página {{ paginaActual }} de {{ totalPaginasEmpleados }}</span>
-        <button type="button" class="btn-secondary" [disabled]="paginaActual >= totalPaginasEmpleados" (click)="cambiarPagina(paginaActual + 1)">Siguiente</button>
-      </div>
-    </nav>
+  <nav class="employee-pagination" aria-label="Paginación de empleados">
+    <span aria-live="polite">
+      Mostrando {{ (paginaActual - 1) * empleadosPorPagina + 1 }}–{{ (paginaActual - 1) * empleadosPorPagina + empleadosDePagina().length }}
+      de {{ totalEmpleadosFiltrados }}
+    </span>
+    <div>
+      <button type="button" class="btn-secondary" [disabled]="paginaActual <= 1" (click)="cambiarPagina(paginaActual - 1)">Anterior</button>
+      <span>Página {{ paginaActual }} de {{ totalPaginasEmpleados }}</span>
+      <button type="button" class="btn-secondary" [disabled]="paginaActual >= totalPaginasEmpleados" (click)="cambiarPagina(paginaActual + 1)">Siguiente</button>
+    </div>
+  </nav>
   }
   }
 </main>

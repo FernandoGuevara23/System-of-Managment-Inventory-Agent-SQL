@@ -29,7 +29,7 @@ public sealed partial class CartasService
             if (string.IsNullOrWhiteSpace(filename) || filename != Path.GetFileName(filename)
                 || !Path.GetExtension(filename).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
                 throw new CartaException("El nombre del archivo PDF no es válido.", 400);
-
+           
             var s = ReadDelivery(c);
             var individual = Individual(s);
             var targetPayroll = individual ? payroll ?? c.payroll_titular : payroll;
@@ -37,7 +37,19 @@ public sealed partial class CartasService
             if (!individual && targetPayroll != null) throw new CartaException("Esta carta no tiene seguimiento por participante.", 409);
             var target = targetPayroll == null ? s : Participant(s, targetPayroll);
             if (targetPayroll != null && Retired(target)) throw new CartaException("La persona fue retirada de la entrega.", 409);
+            if (individual ? string.IsNullOrWhiteSpace(S(target["fecha_envio"])) : !c.fecha_envio.HasValue)
+                throw new CartaException("Primero debes enviar la carta por correo antes de agregar el PDF firmado.", 409);
             if (HasStoredSignedPdf(target)) throw new CartaException("Esta carta ya tiene un PDF firmado guardado.", 409);
+            if (HasUserPdf(target))
+            {
+                ArchiveUserPdfReference(target);
+                if (target["firma_archivo"] is JsonObject legacy) target.Remove("firma_archivo");
+            }
+            else if (targetPayroll != null && OwnerHasOriginalUserPdf(c, s, targetPayroll))
+            {
+                ArchiveUserPdfReference(s);
+                if (s["firma_archivo"] is JsonObject legacy) s.Remove("firma_archivo");
+            }
 
             var temp = Path.Combine(Path.GetTempPath(), "carta-firmada-" + Guid.NewGuid().ToString("N") + ".pdf");
             string storageId;
@@ -65,7 +77,8 @@ public sealed partial class CartasService
             var now = DateTime.UtcNow;
             target["firma_archivo"] = new JsonObject {
                 ["nombre"] = filename, ["sha256"] = hash, ["fecha_archivado"] = now.ToString("O"),
-                ["archivo_guardado"] = storageId, ["carpeta"] = folder, ["archivo_asociado_por"] = actor, ["metodo"] = "CARGA_DIRECTA"
+                ["archivo_guardado"] = storageId, ["carpeta"] = folder, ["origen"] = string.IsNullOrWhiteSpace(folder) ? "EXPLORADOR_USUARIO" : "CARPETA_SERVIDOR",
+                ["archivo_asociado_por"] = actor, ["metodo"] = "CARGA_DIRECTA"
             };
             if (individual)
             {
@@ -136,7 +149,7 @@ public sealed partial class CartasService
             {
                 foreach (var person in Participants(s).OfType<JsonObject>().Where(p => !Retired(p) && !HasAssociatedPdf(p)))
                 {
-                    if (OwnerHasOriginalSignedPdf(c, s, S(person["payroll"])) || OwnerHasOriginalLinkedPdf(c, s, S(person["payroll"]))) continue;
+                    if (OwnerHasOriginalSignedPdf(c, s, S(person["payroll"])) || OwnerHasOriginalLinkedPdf(c, s, S(person["payroll"])) || OwnerHasOriginalUserPdf(c, s, S(person["payroll"]))) continue;
                     var state = S(person["estado"]);
                     var alreadySigned = state == "FIRMADA";
                     if (!(alreadySigned && includeSigned) && !(c.estado != "CERRADA" && state == "ENVIADO")) continue;

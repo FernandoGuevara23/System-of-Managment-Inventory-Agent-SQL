@@ -6,6 +6,7 @@ import { ReporteDonacion, ResumenDonacion } from '../../../../models/donaciones.
 import { ReportesService } from '../../../../services/reportes.service';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 import { NgIconComponent, provideIcons } from '@ng-icons/core';
 import { tablerListDetails } from '@ng-icons/tabler-icons';
 import { fluentDocumentPdf } from '@ng-icons/fluent-ui';
@@ -14,7 +15,7 @@ import {lucideArrowLeft as remixArrowLeftLine} from '@ng-icons/lucide';
 @Component({
   selector: 'app-donaciones-historial',
   standalone: true,
-  imports: [ReporteColumnasComponent, CommonModule, FormsModule, AlertComponent, NgIconComponent, SearchClearDirective],
+  imports: [ReporteColumnasComponent, CommonModule, FormsModule, AlertComponent, NgIconComponent, SearchClearDirective, SearchHighlightComponent],
   viewProviders: [provideIcons({ tablerListDetails, fluentDocumentPdf, remixArrowLeftLine })],
   templateUrl: './donaciones-historial.component.html',
   styleUrl: '../scrap-historial/scrap-historial.component.css'

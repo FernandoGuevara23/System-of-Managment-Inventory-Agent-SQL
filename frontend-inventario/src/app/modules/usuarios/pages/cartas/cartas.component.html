@@ -4,16 +4,18 @@
       <h1>Cartas Responsivas</h1>
     </div>
     <div class="signature-actions">
-    <app-subir-carta-firmada [disabled]="verificandoFirmas || entregaOcupada" (guardado)="firmaSubida($event)" />
-    <button type="button" class="verify-signatures-button" [class.verifying]="verificandoFirmas"
-      [disabled]="verificandoFirmas || entregaOcupada" [attr.aria-busy]="verificandoFirmas"
-      [attr.aria-label]="verificandoFirmas ? 'Verificando firmas' : 'Verificar firmas ahora'"
-      [title]="verificandoFirmas ? 'Verificando firmas…' : 'Verificar firmas ahora'" (click)="verificarFirmasAhora()">
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <g class="signature-refresh-arrows"><path d="M27.5 11A12.5 12.5 0 0 0 5 8M5 3.5V8h4.5"/><path d="M4.5 21A12.5 12.5 0 0 0 27 24m0 4.5V24h-4.5"/></g>
-        <path d="M11 10h7l3 3v10H11zM18 10v4h3M14 17h4M14 20h3"/>
-      </svg>
-    </button>
+      @if (revisionServidorHabilitada) {
+      <app-subir-carta-firmada [disabled]="verificandoFirmas || entregaOcupada" (guardado)="firmaSubida($event)" />
+      <button type="button" class="verify-signatures-button" [class.verifying]="verificandoFirmas"
+              [disabled]="verificandoFirmas || entregaOcupada" [attr.aria-busy]="verificandoFirmas"
+              [attr.aria-label]="verificandoFirmas ? 'Verificando firmas' : 'Verificar firmas ahora'"
+              [title]="verificandoFirmas ? 'Verificando firmas…' : 'Verificar firmas ahora'" (click)="verificarFirmasAhora()">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="signature-refresh-arrows"><path d="M27.5 11A12.5 12.5 0 0 0 5 8M5 3.5V8h4.5" /><path d="M4.5 21A12.5 12.5 0 0 0 27 24m0 4.5V24h-4.5" /></g>
+          <path d="M11 10h7l3 3v10H11zM18 10v4h3M14 17h4M14 20h3" />
+        </svg>
+      </button>
+      } @else {  }
     </div>
   </div>
 
@@ -112,7 +114,7 @@
           </tr>
           <tr *ngFor="let carta of cartasFiltradas; let indice = index">
             <td class="id-cell">{{ numeroCarta(indice) }}</td>
-            <td class="filename-cell">{{ carta.pdf_vinculado?.nombre || carta.nombre_archivo }}</td>
+            <td class="filename-cell">{{ carta.pdf_usuario?.nombre || carta.pdf_vinculado?.nombre || carta.nombre_archivo }}</td>
             <td><span class="letter-type">{{ carta.tipo_carta }}</span></td>
             <td class="person-cell">
               <span class="person-details">
@@ -134,6 +136,7 @@
             <td><span [class]="badgeClase(carta.estado)">{{ textoEstado(carta.estado) }}</span>@if (carta.seguimiento_individual) { <p>{{ progresoEntrega(carta) }}</p> }</td>
             <td class="actions-cell">
               <div class="row-actions">
+                <button type="button" class="btn btn-sm btn-primary" (click)="verCartaLocal(carta)">Ver</button>
                 <button class="btn btn-manage" type="button" (click)="entregaSeleccionada = carta">Gestionar Carta <span aria-hidden="true">→</span></button>
                 <small>{{ carta.estado === 'CERRADA' ? '' : carta.seguimiento_individual ? '' : '' }}</small>
               </div>
@@ -172,6 +175,18 @@
         <app-carta-participantes [carta]="entrega" (actualizada)="actualizarEntrega($event)" (ocupado)="entregaOcupada = $event" />
       </div>
 
+    </section>
+  </div>
+}
+
+@if (pdfLocalUrl) {
+  <div class="delivery-backdrop">
+    <section class="delivery-modal pdf-viewer-modal" role="dialog" aria-modal="true" aria-labelledby="pdf-viewer-title">
+      <header class="delivery-modal-header">
+        <h2 id="pdf-viewer-title">{{ pdfLocalNombre }}</h2>
+        <button class="delivery-modal-close" type="button" (click)="cerrarCartaLocal()" aria-label="Cerrar vista previa">×</button>
+      </header>
+      <iframe class="pdf-viewer-frame" [src]="pdfLocalUrl" [title]="'Vista previa de ' + pdfLocalNombre"></iframe>
     </section>
   </div>
 }

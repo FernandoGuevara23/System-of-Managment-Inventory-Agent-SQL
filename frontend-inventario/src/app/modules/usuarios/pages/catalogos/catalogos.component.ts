@@ -13,11 +13,12 @@ import type { AlertType } from '../../../../shared/components/alert/alert.compon
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { ManagersDepartamentosComponent } from './managers-departamentos.component';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 @Component({
   selector: 'app-catalogos',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AlertComponent, ManagersDepartamentosComponent, SearchClearDirective],
+  imports: [CommonModule, ReactiveFormsModule, AlertComponent, ManagersDepartamentosComponent, SearchClearDirective, SearchHighlightComponent],
   templateUrl: './catalogos.component.html',
   styleUrl: './catalogos.component.css',
 })

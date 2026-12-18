@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IT Asset Agreement</title>
+    <style>
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            box-sizing: border-box;
+        }
+
+        @page {
+            size: letter;
+            margin: 5.6mm 8.8mm 10mm 8.8mm;
+
+            @bottom-left {
+                content: "FO-ITS-005 | IT Asset Agreement";
+                font-family: Arial, sans-serif;
+                font-size: 6.5pt;
+                color: #5A6872;
+                border-top: 0.6pt solid #C8D6DC;
+                padding-top: 4px;
+                vertical-align: top;
+            }
+            @bottom-right {
+                content: "FO-ITS-005 • Revision 04 • Page " counter(page) " of " counter(pages);
+                font-family: Arial, sans-serif;
+                font-size: 7pt;
+                color: #5A6872;
+                border-top: 0.6pt solid #C8D6DC;
+                padding-top: 4px;
+                vertical-align: top;
+            }
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #e9ecef;
+            color: #17212B;
+        }
+
+        :root {
+            --teal-dark: #0B7280;
+            --teal-accent: #0099A8;
+            --ice-bg: #EEF8F9;
+            --border-light: #C8D6DC;
+            --border-header: #5A6872;
+            --line-muted: #82909A;
+            --text-dark: #17212B;
+            --text-muted: #5A6872;
+        }
+
+        /* Hoja tamaño Carta exacta: 612pt x 792pt, ancho útil = 534pt (39pt de margen izq/der) */
+        .page-sheet {
+            width: 612pt;
+            min-height: 792pt;
+            margin: 14px auto;
+            background-color: #ffffff;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+            position: relative;
+            padding: 0 39pt 24pt 39pt;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media print {
+            body {
+                background-color: #ffffff;
+            }
+            .page-sheet {
+                width: 100%;
+                min-height: auto;
+                margin: 0;
+                box-shadow: none;
+                padding: 0 14pt 0 14pt;
+            }
+            .page-footer-screen {
+                display: none !important;
+            }
+        }
+
+        /* Barra superior turquesa de ancho completo */
+        .top-accent-bar {
+            height: 5pt;
+            background-color: var(--teal-accent);
+            margin-left: -39pt;
+            margin-right: -39pt;
+            margin-bottom: 14pt;
+        }
+
+        @media print {
+            .top-accent-bar {
+                margin-left: -14pt;
+                margin-right: -14pt;
+            }
+        }
+
+        /* Tipografía exacta del Word */
+        .header-brand-style { font-size: 13pt; font-weight: bold; color: var(--text-dark); }
+        .header-title-style { font-size: 13pt; font-weight: bold; color: var(--text-dark); }
+        .header-subtitle-style { font-size: 7.5pt; font-weight: normal; color: var(--text-dark); }
+        .header-code-style { font-size: 9pt; font-weight: bold; color: var(--text-dark); }
+        .header-meta-style { font-size: 6pt; font-weight: normal; color: var(--text-dark); }
+
+        .section-title-style { font-size: 10pt; font-weight: bold; color: var(--teal-dark); }
+        .body-text-style { font-size: 9pt; line-height: 1.38; color: var(--text-dark); text-align: justify; }
+        .delivery-text-style { font-size: 7.5pt; line-height: 1.25; color: var(--text-dark); }
+        .rule-text-style { font-size: 8.5pt; line-height: 1.35; color: var(--text-dark); text-align: justify; }
+        .confirmation-text-style { font-size: 10pt; line-height: 1.15; color: #010302; text-align: justify; }
+
+        .field-label-style { font-size: 6.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.1px; }
+        .texto_datos { font-size: 9pt; color: var(--text-dark); }
+        .sig-label-style { font-size: 7pt; font-weight: bold; color: var(--text-muted); text-align: center; }
+
+        /* Tabla de encabezado superior (534pt total) */
+        .doc-header-table {
+            width: 534pt;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin-bottom: 14pt;
+        }
+        .doc-header-table td {
+            border: 0.6pt solid var(--border-header);
+            vertical-align: middle;
+        }
+        .header-logo-cell {
+            width: 125pt;
+            height: 64pt;
+            text-align: left;
+            padding-left: 7pt;
+            padding-top: 6pt;
+        }
+        .header-center-cell {
+            width: 334pt;
+            height: 64pt;
+            padding: 8pt 12pt;
+            text-align: center;
+            line-height: 1.3;
+        }
+        .header-right-top {
+            width: 75pt;
+            height: 33.5pt;
+            text-align: center;
+            padding: 4pt;
+        }
+        .header-right-sub-left {
+            width: 38pt;
+            height: 30.5pt;
+            text-align: center;
+            padding: 2pt;
+        }
+        .header-right-sub-right {
+            width: 37pt;
+            height: 30.5pt;
+            text-align: center;
+            padding: 2pt;
+        }
+
+        /* Cintillos de sección (534pt x 26pt con franja izquierda #0099A8) */
+        .section-banner {
+            width: 534pt;
+            height: 26pt;
+            background-color: var(--ice-bg);
+            border: 0.6pt solid var(--border-light);
+            border-left: 4pt solid var(--teal-accent);
+            padding: 0 7pt;
+            margin-top: 0;
+            margin-bottom: 11pt;
+            display: flex;
+            align-items: center;
+        }
+        .section-banner-simple {
+            width: 534pt;
+            height: 25pt;
+            background-color: var(--ice-bg);
+            border: 0.6pt solid var(--border-light);
+            padding: 0 10pt;
+            margin-top: 0;
+            margin-bottom: 11pt;
+            display: flex;
+            align-items: center;
+        }
+
+        p { margin-top: 0; margin-bottom: 8pt; }
+
+        .content-indent {
+            padding-left: 8pt;
+            padding-right: 8pt;
+        }
+
+        .rules-list {
+            margin: 2pt 0 10pt 0;
+            padding-left: 24pt;
+        }
+        .rules-list li {
+            margin-bottom: 4pt;
+        }
+
+        .rule-item {
+            margin-bottom: 6.5pt;
+            padding-left: 8pt;
+            padding-right: 8pt;
+        }
+
+        /* Tablas de datos 3.1 y 3.2 (534pt exactos) */
+        .form-table {
+            width: 534pt;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin-top: 0;
+            margin-bottom: 16pt;
+        }
+        .end-user-table {
+            margin-bottom: 0;
+        }
+        .end-user-table-close {
+            width: 534pt;
+            height: 0;
+            border-bottom: 0.8pt solid var(--border-light);
+            margin-bottom: 16pt;
+        }
+        .form-table-header {
+            height: 24pt;
+            background-color: var(--ice-bg);
+            border: 0.6pt solid var(--border-light);
+            padding: 0 10pt;
+            text-align: left;
+            vertical-align: middle;
+        }
+        .form-cell {
+            border: 0.6pt solid var(--border-light);
+            background-color: #ffffff;
+            vertical-align: top;
+            position: relative;
+        }
+        .asset-data-table tbody tr:nth-child(-n+2) > .form-cell:first-child {
+            position: relative;
+        }
+        .asset-data-table tbody tr:nth-child(-n+2) > .form-cell:first-child::after {
+            content: "";
+            position: absolute;
+            top: -0.6pt;
+            right: -0.5pt;
+            bottom: -0.6pt;
+            width: 1pt;
+            background-color: var(--border-light);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .cell-3-1 {
+            height: 67pt;
+            padding: 8.8pt 6pt 6pt 6pt;
+        }
+        .cell-3-1-emp {
+            height: 67pt;
+            padding: 7.2pt 6pt 6pt 6pt;
+            line-height: 1.15;
+        }
+
+        .cell-3-2 {
+            height: 37pt;
+            padding: 7.3pt 6pt 5.5pt 6pt;
+        }
+
+        .cell-content {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 0;
+        }
+        .cell-content-3-1 { min-height: 52pt; }
+        .cell-content-3-1-emp { min-height: 54pt; }
+        .cell-content-3-2 { min-height: 24pt; }
+
+        .cell-label-dark { color: var(--text-dark); }
+        .cell-label-muted { color: var(--text-muted); }
+
+        .cell-input-line {
+            display: block;
+            width: 100%;
+            margin: auto 0 0;
+            border-bottom: 0.65pt solid var(--line-muted);
+            min-height: 13pt;
+            padding-bottom: 2pt;
+            text-align: center;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .cell-input-line-multiline {
+            display: block;
+            width: 100%;
+            margin: auto 0 0;
+            border-bottom: 0.65pt solid var(--line-muted);
+            min-height: 13pt;
+            padding-bottom: 2pt;
+            text-align: center;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            font-size: 8pt;
+            line-height: 1.15;
+        }
+
+
+        .notes-box {
+            width: 534pt;
+            min-height: 78pt;
+            border: 0.6pt solid var(--border-light);
+            padding: 18pt 8pt;
+            margin-bottom: 16pt;
+            position: relative;
+            background-color: #ffffff;
+        }
+        .notes-lines-table {
+            position: absolute;
+            top: 18pt;
+            left: 8pt;
+            width: 518pt;
+            border-collapse: collapse;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .notes-lines-table td {
+            height: 21pt;
+            border-top: 0.65pt solid var(--line-muted);
+            border-bottom: 0.65pt solid var(--line-muted);
+            border-left: none;
+            border-right: none;
+            padding: 0;
+        }
+        .notes-content {
+            position: relative;
+            z-index: 2;
+            margin-top: 0;
+            line-height: 21pt;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            text-align: left;
+            font-size: 9pt;
+            color: var(--text-dark);
+        }
+
+
+        .sig-grid {
+            width: 534pt;
+            display: grid;
+            grid-template-columns: repeat(3, 172pt);
+            column-gap: 9pt;
+            margin-top: 28pt;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .sig-box {
+            width: 172pt;
+            height: 60pt;
+            border: 0.6pt solid var(--border-light);
+            position: relative;
+            background-color: #ffffff;
+        }
+        .sig-nombre {
+            position: absolute;
+            top: 26pt;
+            left: 8pt;
+            right: 8pt;
+            font-size: 7.5pt;
+            text-align: center;
+            color: var(--text-dark);
+            overflow-wrap: anywhere;
+        }
+        .sig-line-inside {
+            position: absolute;
+            top: 36pt;
+            left: 8pt;
+            width: 156pt;
+            border-bottom: 0.65pt solid var(--line-muted);
+        }
+        .sig-label-inside {
+            position: absolute;
+            top: 42pt;
+            left: 8pt;
+            width: 156pt;
+            font-size: 7pt;
+            font-weight: bold;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+
+        .assignment-date-row {
+            width: 172pt;
+            margin-left: 362pt;
+            margin-top: 11pt;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 7.5pt;
+            font-weight: bold;
+            color: var(--text-dark);
+        }
+        .assignment-date-line {
+            display: inline-block;
+            width: 88pt;
+            border-bottom: 0.65pt solid var(--line-muted);
+            text-align: center;
+            font-weight: normal;
+            font-size: 8pt;
+            line-height: 1;
+            padding-bottom: 0;
+        }
+
+        .page-footer-screen {
+            width: 534pt;
+            margin-top: auto;
+            padding-top: 5pt;
+            border-top: 0.6pt solid var(--border-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-muted);
+        }
+        .footer-left-text { font-size: 6.5pt; }
+        .footer-right-text { font-size: 7pt; }
+    </style>
+</head>
+<body>
+
+    <!-- ================= PÁGINA 1 ================= -->
+    <div class="page-sheet">
+        <div class="top-accent-bar"></div>
+
+        <table class="doc-header-table">
+            <colgroup>
+                <col style="width: 125pt;">
+                <col style="width: 334pt;">
+                <col style="width: 38pt;">
+                <col style="width: 37pt;">
+            </colgroup>
+            <tr>
+                <td rowspan="2" class="header-logo-cell header-brand-style">MARQUARDT.</td>
+                <td rowspan="2" class="header-center-cell">
+                    <div class="header-title-style">IT Asset Agreement</div>
+                    <div class="header-subtitle-style">User responsibility of MQ IT Devices</div>
+                </td>
+                <td colspan="2" class="header-right-top header-code-style">FO-ITS-005</td>
+            </tr>
+            <tr>
+                <td class="header-right-sub-left header-meta-style">Revision 04</td>
+                <td class="header-right-sub-right header-meta-style">Page 1/2</td>
+            </tr>
+        </table>
+
+        <div class="section-banner section-title-style" style="margin-top: 10pt; margin-bottom: 8pt;">1 Purpose</div>
+        <p class="body-text-style content-indent">
+            The goal of this document is to provide proper tracking of IT asset assignments and gather responsibility from the final user. The subscriber confirms having read and understood the rules listed below.
+        </p>
+
+        <div class="section-banner section-title-style" style="margin-top: 10pt; margin-bottom: 8pt;">2 Rules</div>
+        <p class="body-text-style content-indent">
+            This document will be filled out electronically only. It must be electronically signed by the user of the specific resource/asset and by the MQ IT Representative.
+        </p>
+        <p class="body-text-style content-indent" style="margin-bottom: 4pt;">
+            For tracking purposes, this document will not be printed; only electronic copies will be stored.
+        </p>
+        <ul class="rules-list body-text-style">
+            <li>IT will send a copy to the user via email.</li>
+            <li>A copy will be recorded under the Local IT Department Drive.</li>
+            <li>The parent ticket case should be retained for additional records, change control, task delegation and administration.</li>
+        </ul>
+
+        <div class="section-banner section-title-style" style="margin-top: 10pt; margin-bottom: 8pt;">2.1 Use regulation</div>
+        <p class="body-text-style content-indent" style="margin-bottom: 6pt;">
+            The following regulations must be followed by the subscriber:
+        </p>
+
+        <div class="rule-item rule-text-style"><strong>2.1.1</strong> All IT Asset Equipment is property of Marquardt Mexico S. de R.L. de C.V. and may be reassigned according to organizational needs.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.2</strong> The user must immediately report any failure or damage that prevents the equipment from working properly.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.3</strong> Installing software without IT Department authorization is prohibited. Requests must be submitted through the IT Support Portal.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.4</strong> The user is responsible for backing up work information to the Department drive. Personal data is not allowed on Department drives.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.5</strong> The customer is responsible for the assigned asset. Damage caused by misuse or negligence may result in sanctions or payment.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.6</strong> In case of viruses, Trojans or malware, IT will help contain or resolve the problem but is not responsible for information loss or downtime.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.7</strong> In case of total loss, the customer must notify local police when applicable and the IT Department for immediate action.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.8</strong> Use of communication hardware must comply with the Marquardt Conduct Code.</div>
+        <div class="rule-item rule-text-style"><strong>2.1.9</strong> Assignment ends due to organizational changes, withdrawal of authorization, termination or break of employment.</div>
+
+        <div class="page-footer-screen">
+            <span class="footer-left-text">FO-ITS-005 | IT Asset Agreement</span>
+            <span class="footer-right-text">FO-ITS-005 • Revision 04 • Page 1 of 2</span>
+        </div>
+    </div>
+
+    <div style="page-break-before: always;"></div>
+
+    <!-- ================= PÁGINA 2 ================= -->
+    <div class="page-sheet">
+        <div class="top-accent-bar"></div>
+
+        <table class="doc-header-table">
+            <colgroup>
+                <col style="width: 125pt;">
+                <col style="width: 334pt;">
+                <col style="width: 38pt;">
+                <col style="width: 37pt;">
+            </colgroup>
+            <tr>
+                <td rowspan="2" class="header-logo-cell header-brand-style">MARQUARDT.</td>
+                <td rowspan="2" class="header-center-cell">
+                    <div class="header-title-style">IT Asset Agreement</div>
+                    <div class="header-subtitle-style">User responsibility of MQ IT Devices</div>
+                </td>
+                <td colspan="2" class="header-right-top header-code-style">FO-ITS-005</td>
+            </tr>
+            <tr>
+                <td class="header-right-sub-left header-meta-style">Revision 04</td>
+                <td class="header-right-sub-right header-meta-style">Page 2/2</td>
+            </tr>
+        </table>
+
+        <div class="section-banner section-title-style">3 Statement of Delivery</div>
+        <p class="delivery-text-style" style="padding-left: 0; margin-bottom: 14pt;">
+            IT Department, on behalf of Marquardt Mexico S. de R.L. de C.V., delivers the asset described below
+        </p>
+
+        <!-- TABLA 3.1 END USER INFORMATION -->
+        <table class="form-table end-user-table">
+            <colgroup>
+                <col style="width: 201pt;">
+                <col style="width: 75pt;">
+                <col style="width: 150pt;">
+                <col style="width: 108pt;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="4" class="form-table-header section-title-style">3.1 End User Information</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="form-cell cell-3-1">
+                        <div class="cell-content cell-content-3-1">
+                            <div class="field-label-style cell-label-dark">FULL NAME</div>
+                            <div class="cell-input-line texto_datos">{{ full_name or '' }}</div>
+                        </div>
+                    </td>
+                    <td class="form-cell cell-3-1-emp">
+                        <div class="cell-content cell-content-3-1-emp">
+                            <div class="field-label-style cell-label-dark">EMPLOYEE<br>NUMBER</div>
+                            <div class="cell-input-line texto_datos">{{ employee_number or '' }}</div>
+                        </div>
+                    </td>
+                    <td class="form-cell cell-3-1">
+                        <div class="cell-content cell-content-3-1">
+                            <div class="field-label-style cell-label-dark">POSITION</div>
+                            <div class="cell-input-line texto_datos">{{ position or '' }}</div>
+                        </div>
+                    </td>
+                    <td class="form-cell cell-3-1">
+                        <div class="cell-content cell-content-3-1">
+                            <div class="field-label-style cell-label-dark">DEPARTMENT</div>
+                            <div class="cell-input-line texto_datos">{{ department or '' }}</div>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="end-user-table-close" aria-hidden="true"></div>
+
+        <!-- TABLA 3.2 ASSET DATA -->
+        <table class="form-table asset-data-table">
+            <colgroup>
+                <col style="width: 164pt;">
+                <col style="width: 194pt;">
+                <col style="width: 176pt;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="3" class="form-table-header section-title-style">3.2 Asset Data</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="form-cell cell-3-2">
+                        <div class="cell-content cell-content-3-2">
+                            <div class="field-label-style cell-label-muted">BRAND / MODEL</div>
+                            <div class="cell-input-line texto_datos">{{ brand_model or '' }}</div>
+                        </div>
+                    </td>
+                    <td class="form-cell cell-3-2">
+                        <div class="cell-content cell-content-3-2">
+                            <div class="field-label-style cell-label-muted">HARDWARE DESCRIPTION / DEVICE TYPE</div>
+                            <div class="cell-input-line-multiline texto_datos">{{ hardware_description or '' }}</div>
+                        </div>
+                    </td>
+                    <td class="form-cell cell-3-2">
+                        <div class="cell-content cell-content-3-2">
+                            <div class="field-label-style cell-label-muted">ACCESSORIES / PERIPHERALS</div>
+                            <div class="cell-input-line-multiline texto_datos">{{ accessories or '' }}</div>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="form-cell cell-3-2">
+                        <div class="cell-content cell-content-3-2">
+                            <div class="field-label-style cell-label-muted">SERIAL NUMBER</div>
+                            <div class="cell-input-line texto_datos">{{ serial_number or '' }}</div>
+                        </div>
+                    </td>
+                    <td class="form-cell cell-3-2">
+                        <div class="cell-content cell-content-3-2">
+                            <div class="field-label-style cell-label-muted">MAC / IMEI</div>
+                            <div class="cell-input-line texto_datos">{{ mac_imei or '' }}</div>
+                        </div>
+                    </td>
+                    <td class="form-cell cell-3-2">
+                        <div class="cell-content cell-content-3-2">
+                            <div class="field-label-style cell-label-muted">HOSTNAME</div>
+                            <div class="cell-input-line texto_datos">{{ hostname or '' }}</div>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="form-cell cell-3-2">
+                        <div class="cell-content cell-content-3-2">
+                            <div class="field-label-style cell-label-muted">CELL PHONE NUMBER</div>
+                            <div class="cell-input-line texto_datos" style="text-align: left;">{{ cell_phone_number or '' }}</div>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- SECCIÓN 3.3 NOTES -->
+        <div class="section-banner-simple section-title-style">3.3 Notes</div>
+        <div class="notes-box">
+            <table class="notes-lines-table">
+                <tr><td></td></tr>
+                <tr><td></td></tr>
+            </table>
+            <div class="notes-content">{{ notes or '' }}</div>
+        </div>
+
+        <!-- SECCIÓN 4 CONFIRMATION -->
+        <div class="section-banner-simple section-title-style" style="margin-bottom: 12pt;">4 Confirmation</div>
+        <p class="confirmation-text-style content-indent">
+            The employee acknowledges that the above-referenced IT equipment has been received in good working condition and confirms their understanding and acceptance of all applicable policies, responsibilities, and consequences of non-compliance. The employee agrees to handle, protect, and safeguard the assigned equipment with due care.
+        </p>
+
+        <!-- FIRMAS -->
+        <div class="sig-grid" role="group" aria-label="Signature approvals">
+            <div class="sig-box">
+                <div class="sig-nombre">{{ firmas.get('empleado', '') }}</div>
+                <div class="sig-line-inside"></div>
+                <div class="sig-label-inside">Employee(s)</div>
+            </div>
+            <div class="sig-box">
+                <div class="sig-nombre">{{ firmas.get('manager', '') }}</div>
+                <div class="sig-line-inside"></div>
+                <div class="sig-label-inside">Area Manager</div>
+            </div>
+            <div class="sig-box">
+                <div class="sig-nombre">{{ firmas.get('administrador', '') }}</div>
+                <div class="sig-line-inside"></div>
+                <div class="sig-label-inside">IT Department Representative</div>
+            </div>
+        </div>
+
+        <!-- FECHA DE ASIGNACIÓN -->
+        <div class="assignment-date-row">
+            <span>Date of assignment:</span>
+            <span class="assignment-date-line">{{ assignment_date or '' }}</span>
+        </div>
+
+        <div class="page-footer-screen">
+            <span class="footer-left-text">FO-ITS-005 | IT Asset Agreement</span>
+            <span class="footer-right-text">FO-ITS-005 • Revision 04 • Page 2 of 2</span>
+        </div>
+    </div>
+
+</body>
+</html>

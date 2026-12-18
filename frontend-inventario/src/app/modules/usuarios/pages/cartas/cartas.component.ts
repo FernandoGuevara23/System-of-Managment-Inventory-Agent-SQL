@@ -11,6 +11,7 @@ import { SubirCartaFirmadaComponent } from '../../../../shared/components/subir-
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { EmailSendingService } from '../../../../shared/services/email-sending.service';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 
 @Component({
@@ -29,15 +30,24 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
   entregaOcupada = false;
   revisionFirmas: RevisionFirmasArchivo | null = null;
   verificandoFirmas = false;
+  revisionServidorHabilitada = false;
+  private opcionesFirmaSubscription?: Subscription;
   private revisionSubscription?: Subscription;
   private destruido = false;
+
+  // <--- MODIFICACIÓN: Variables para almacenar la URL segura del PDF local y su nombre
+  pdfLocalUrl: SafeResourceUrl | null = null;
+  pdfLocalNombre = '';
+  // ------------------------------------------------------------------------------------
+
   get tituloRevisionFirmas(): string {
     const signed = this.revisionFirmas?.signed ?? 0;
     if (signed > 0) return signed === 1 ? 'Carta actualizada' : 'Cartas actualizadas';
     return '';
   }
+
   verificarFirmasAhora(): void {
-    if (this.verificandoFirmas || this.entregaOcupada) return;
+    if (!this.revisionServidorHabilitada || this.verificandoFirmas || this.entregaOcupada) return;
     this.verificandoFirmas = true;
     this.revisionFirmas = null;
     this.error = ''; this.mensaje = '';
@@ -63,6 +73,7 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
       error: e => { this.error = e.error?.error ?? 'No se pudo completar la revisión de la carpeta.'; }
     });
   }
+
   firmaSubida(resultado: unknown): void {
     this.error = ''; this.mensaje = '';
     if (resultado && typeof resultado === 'object' && 'id' in resultado) {
@@ -77,6 +88,7 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
     this.detalleParticipantes?.actualizar();
     this.changeDetectorRef.markForCheck();
   }
+
   private mostrarRevision(revision: RevisionFirmasArchivo): void {
     if (revision.signed <= 0) {
       this.revisionFirmas = null;
@@ -86,21 +98,26 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
     this.changeDetectorRef.detectChanges();
     if (!this.revisionDialog.nativeElement.open) this.revisionDialog.nativeElement.showModal();
   }
+
   cerrarRevision(): void {
     if (this.revisionDialog.nativeElement.open) this.revisionDialog.nativeElement.close();
   }
+
   cerrarRevisionDesdeFondo(event: MouseEvent): void {
     if (event.target === this.revisionDialog.nativeElement) this.cerrarRevision();
   }
+
   actualizarEntrega(carta: CartaResponsiva): void {
     this.entregaSeleccionada = carta;
     this.cartas = this.cartas.map(c => c.id === carta.id ? { ...c, ...carta } : c);
     this.changeDetectorRef.markForCheck();
   }
+
   progresoEntrega(carta: CartaResponsiva): string {
     const personas = (carta.participantes ?? []).filter(p => !p.fecha_retiro && p.estado !== 'RETIRADO');
     return personas.filter(p => (p.estado_individual ?? p.estado) === 'FIRMADA').length + ' de ' + personas.length + ' firmadas';
   }
+
   cartas: CartaResponsiva[] = [];
   cargando = true;
   cargandoCartaId: number | null = null;
@@ -124,10 +141,15 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
     private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly dialogs: DialogService,
-    private readonly emailSendingService: EmailSendingService
-  ) {}
+    private readonly emailSendingService: EmailSendingService,
+    private readonly sanitizer: DomSanitizer // <--- MODIFICACIÓN: Inyectamos DomSanitizer
+  ) { }
 
   ngOnInit(): void {
+    this.opcionesFirmaSubscription = this.cartasService.estadoFirmasArchivo().pipe(timeout(10000)).subscribe({
+      next: result => { this.revisionServidorHabilitada = result.success && result.data?.enabled === true; this.changeDetectorRef.markForCheck(); },
+      error: () => { this.revisionServidorHabilitada = false; }
+    });
     this.queryParamsSubscription = this.route.queryParamMap.subscribe((params) => {
       this.aperturaSubscription?.unsubscribe();
       this.entregaSeleccionada = null;
@@ -170,6 +192,7 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destruido = true;
+    this.opcionesFirmaSubscription?.unsubscribe();
     this.queryParamsSubscription?.unsubscribe();
     this.aperturaSubscription?.unsubscribe();
     this.cargaSubscription?.unsubscribe();
@@ -270,11 +293,8 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
     if (carta.nombre_archivo?.trim()) return carta.nombre_archivo.trim();
 
     const type = carta.device_type.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const phone = ['telefono', 'celular', 'smartphone', 'iphone'].some((value) => type.includes(value));
-    const hardware = String(carta.datos_json?.['hardware_description'] ?? '');
-    const numberFromDescription = hardware.match(/numero de celular:\s*([^\r\n]+)/i)?.[1]?.trim() ?? '';
-    const phoneNumber = String(carta.datos_json?.['numero_telefono'] ?? '').trim() || numberFromDescription;
-    const identifier = (phone ? phoneNumber : carta.hostname?.trim()) || carta.service_tag || (phone ? 'Telefono' : 'Hostname');
+    const phone = ['telefono', 'celular', 'smartphone', 'iphone', 'cellphone', 'cell phone', 'movil'].some((value) => type.includes(value));
+    const identifier = (phone ? carta.device_type.trim() : carta.hostname?.trim()) || carta.service_tag || (phone ? 'Telefono' : 'Hostname');
     const payroll = String(carta.payroll_titular ?? '').trim() || 'Payroll';
     const owner = carta.nombre_titular?.trim() || 'Propietario';
     const safeName = `${payroll}_${owner}_${identifier}`
@@ -325,8 +345,25 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
   verCartaHistorica(carta: CartaResponsiva): void { this.cartasService.verPdf(carta.id, undefined, true); }
 
   verCarta(carta: CartaResponsiva): void {
-    this.cartasService.verPdf(carta.id);
+    this.cartasService.verPdf(carta.id, undefined, false, undefined, undefined, !!carta.pdf_usuario);
   }
+
+  // <--- MODIFICACIÓN: Métodos para abrir y cerrar el PDF local dentro de la vista
+  verCartaLocal(carta: CartaResponsiva): void {
+    const archivo = carta.nombre_archivo || this.nombreArchivo(carta);
+    this.pdfLocalNombre = archivo;
+    // Cambia '5000' por el puerto HTTP real de tu backend .NET
+    const url = `http://localhost:5013/cartas/${encodeURIComponent(archivo)}`;
+    this.pdfLocalUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    this.changeDetectorRef.markForCheck();
+  }
+
+  cerrarCartaLocal(): void {
+    this.pdfLocalUrl = null;
+    this.pdfLocalNombre = '';
+    this.changeDetectorRef.markForCheck();
+  }
+  // ----------------------------------------------------------------------------
 
   async marcarFirmada(carta: CartaResponsiva): Promise<void> {
     if (!await this.dialogs.confirm(`¿Confirmas que la carta ${carta.id} ya fue firmada?`)) {
@@ -384,6 +421,7 @@ export class CartasResponsivasComponent implements OnInit, OnDestroy {
   coResponsables(carta: CartaResponsiva): PersonaCarta[] {
     return this.cartasService.coResponsablesDeCarta(carta);
   }
+
   verPerfil(payroll: string | number): void {
 
   }

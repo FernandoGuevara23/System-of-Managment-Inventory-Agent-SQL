@@ -7,11 +7,12 @@ import { Usuario } from '../../../../models/usuario.model';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
 import type { AlertType } from '../../../../shared/components/alert/alert.component';
 import { DialogService } from '../../../../shared/services/dialog.service';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 @Component({
   selector: 'app-usuarios',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AlertComponent],
+  imports: [CommonModule, ReactiveFormsModule, AlertComponent, SearchHighlightComponent],
   templateUrl: './usuarios.component.html',
   styleUrl: './usuarios.component.css',
 })

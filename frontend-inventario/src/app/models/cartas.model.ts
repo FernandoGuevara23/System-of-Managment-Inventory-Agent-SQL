@@ -8,6 +8,10 @@ export interface PdfVinculado {
   usuario: string;
 }
 
+export interface PdfUsuario extends PdfVinculado {
+  tamano: number;
+}
+
 export interface PersonaCarta {
   payroll: string | number | null;
   nombre: string | null;
@@ -47,6 +51,7 @@ export interface DatosSnapshotJSON {
 }
 
 export interface CartaParticipante {
+  pdf_usuario?: PdfUsuario | null;
   pdf_vinculado?: PdfVinculado | null;
   ciclo?: number;
   ciclos_anteriores?: CartaParticipante[];
@@ -73,6 +78,7 @@ export interface CartaParticipante {
 }
 
 export interface CartaResponsiva {
+  pdf_usuario?: PdfUsuario | null;
   pdf_vinculado?: PdfVinculado | null;
   pdf_firmado_disponible?: boolean;
   destinatarios_correo?: PersonaCarta[];

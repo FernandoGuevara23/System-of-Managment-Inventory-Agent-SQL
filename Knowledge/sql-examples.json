@@ -1,0 +1,279 @@
+[
+  {
+    "id": "inv-total",
+    "domain": "inventario",
+    "question": "¿Cuántos equipos tenemos?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Inventario;",
+    "parameters": {},
+    "signals": [
+      "cuantos equipos",
+      "total de equipos",
+      "todo el inventario"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "inv-asignacion",
+    "domain": "inventario",
+    "question": "¿Cuántos equipos no tienen empleado asignado?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Inventario WHERE Tiene_Empleado_Asignado = @asignado;",
+    "parameters": {
+      "@asignado": 0
+    },
+    "signals": [
+      "sin empleado asignado",
+      "no tienen empleado asignado",
+      "sin asignar"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "inv-proyecto",
+    "domain": "inventario",
+    "question": "¿Cuántos equipos hay por proyecto?",
+    "sql": "SELECT TOP 100 Proyecto, COUNT(*) AS Total FROM agenteia.Inventario GROUP BY Proyecto ORDER BY Total DESC;",
+    "parameters": {},
+    "signals": [
+      "por proyecto",
+      "por cada proyecto",
+      "agrupados por proyecto"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "inv-marca",
+    "domain": "inventario",
+    "question": "¿Cuántos equipos hay de marca DELL?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Inventario WHERE Marca = @marca;",
+    "parameters": {
+      "@marca": "DELL"
+    },
+    "signals": [
+      "de marca",
+      "marca dell",
+      "marca hp"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "inv-lista",
+    "domain": "inventario",
+    "question": "Lista los equipos con su marca y modelo",
+    "sql": "SELECT TOP 100 Service_Tag, Marca, Modelo FROM agenteia.Inventario ORDER BY Service_Tag;",
+    "parameters": {},
+    "signals": [
+      "lista los equipos",
+      "listar equipos",
+      "muestra los equipos",
+      "marca y modelo"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "inv-tag",
+    "domain": "inventario",
+    "question": "¿Qué marca y modelo tiene el equipo con Service Tag EJEMPLO-01?",
+    "sql": "SELECT TOP 100 Service_Tag, Marca, Modelo FROM agenteia.Inventario WHERE Service_Tag = @tag;",
+    "parameters": {
+      "@tag": "EJEMPLO-01"
+    },
+    "signals": [
+      "service tag",
+      "service_tag",
+      "etiqueta del equipo"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "inv-altas-periodo",
+    "domain": "inventario",
+    "question": "¿Cuántos equipos del inventario se registraron en enero de 2025?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Inventario WHERE Fecha_Creacion >= @desde AND Fecha_Creacion < @hasta;",
+    "parameters": {
+      "@desde": "2025-01-01",
+      "@hasta": "2025-02-01"
+    },
+    "signals": [
+      "equipos se registraron",
+      "equipos del inventario se registraron",
+      "equipos registrados",
+      "altas de inventario",
+      "cuantos equipos"
+    ],
+    "temporal": true
+  },
+  {
+    "id": "mov-total",
+    "domain": "movimientos",
+    "question": "¿Cuántos movimientos tenemos?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Movimientos;",
+    "parameters": {},
+    "signals": [
+      "cuantos movimientos",
+      "total de movimientos",
+      "cuantos eventos"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "mov-distintos",
+    "domain": "movimientos",
+    "question": "¿Cuántos equipos distintos tienen movimientos?",
+    "sql": "SELECT COUNT(DISTINCT Service_Tag) AS Total FROM agenteia.Movimientos;",
+    "parameters": {},
+    "signals": [
+      "equipos distintos",
+      "equipos unicos",
+      "distintos equipos"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "mov-accion",
+    "domain": "movimientos",
+    "question": "¿Cuántas reasignaciones tenemos?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Movimientos WHERE Accion = @accion;",
+    "parameters": {
+      "@accion": "Reasignación"
+    },
+    "signals": [
+      "reasignaciones",
+      "reasignacion",
+      "reasignados",
+      "reasignaron"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "mov-agrupacion",
+    "domain": "movimientos",
+    "question": "¿Cuántos movimientos hay por acción?",
+    "sql": "SELECT TOP 100 Accion, COUNT(*) AS Total FROM agenteia.Movimientos GROUP BY Accion ORDER BY Total DESC;",
+    "parameters": {},
+    "signals": [
+      "por accion",
+      "por cada accion",
+      "por tipo de movimiento"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "mov-periodo",
+    "domain": "movimientos",
+    "question": "¿Cuántos movimientos hubo en enero de 2025?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Movimientos WHERE Fecha >= @desde AND Fecha < @hasta;",
+    "parameters": {
+      "@desde": "2025-01-01",
+      "@hasta": "2025-02-01"
+    },
+    "signals": [
+      "cuantos movimientos",
+      "total de movimientos",
+      "cuantos eventos"
+    ],
+    "temporal": true
+  },
+  {
+    "id": "mov-accion-periodo",
+    "domain": "movimientos",
+    "question": "¿Cuántas reasignaciones hubo en enero de 2025?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.Movimientos WHERE Fecha >= @desde AND Fecha < @hasta AND Accion = @accion;",
+    "parameters": {
+      "@desde": "2025-01-01",
+      "@hasta": "2025-02-01",
+      "@accion": "Reasignación"
+    },
+    "signals": [
+      "reasignaciones",
+      "reasignacion",
+      "reasignados",
+      "reasignaron"
+    ],
+    "temporal": true
+  },
+  {
+    "id": "rel-sin-coincidencia",
+    "domain": "movimientos_equipos",
+    "question": "¿Cuántos movimientos hay sin equipo actual?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.MovimientosEquipos WHERE Existe_En_Inventario = @existe;",
+    "parameters": {
+      "@existe": 0
+    },
+    "signals": [
+      "sin equipo actual",
+      "sin coincidencia",
+      "sin coincidencia en el inventario"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "rel-marca",
+    "domain": "movimientos_equipos",
+    "question": "¿Cuántos movimientos de equipos de marca DELL tenemos?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.MovimientosEquipos WHERE Existe_En_Inventario = @existe AND Marca_Actual = @marca;",
+    "parameters": {
+      "@existe": 1,
+      "@marca": "DELL"
+    },
+    "signals": [
+      "de marca",
+      "marca actual",
+      "marca dell",
+      "marca hp"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "rel-comparacion",
+    "domain": "movimientos_equipos",
+    "question": "¿Cuántos movimientos hay con y sin coincidencia actual?",
+    "sql": "SELECT TOP 100 Existe_En_Inventario, COUNT(*) AS Total FROM agenteia.MovimientosEquipos GROUP BY Existe_En_Inventario ORDER BY Total DESC;",
+    "parameters": {},
+    "signals": [
+      "con y sin coincidencia",
+      "con y sin equipo actual",
+      "comparar coincidencias"
+    ],
+    "temporal": false
+  },
+  {
+    "id": "rel-proyecto-periodo",
+    "domain": "movimientos_equipos",
+    "question": "¿Cuántos equipos distintos por proyecto actual fueron reasignados en enero de 2025?",
+    "sql": "SELECT TOP 100 Proyecto_Actual, COUNT(DISTINCT Service_Tag) AS Total FROM agenteia.MovimientosEquipos WHERE Existe_En_Inventario = @existe AND Accion = @accion AND Fecha >= @desde AND Fecha < @hasta GROUP BY Proyecto_Actual ORDER BY Total DESC;",
+    "parameters": {
+      "@desde": "2025-01-01",
+      "@hasta": "2025-02-01",
+      "@existe": 1,
+      "@accion": "Reasignación"
+    },
+    "signals": [
+      "por proyecto actual",
+      "por proyecto",
+      "equipos distintos",
+      "equipos unicos",
+      "reasignados",
+      "reasignaciones"
+    ],
+    "temporal": true
+  },
+  {
+    "id": "rel-sin-proyecto-periodo",
+    "domain": "movimientos_equipos",
+    "question": "¿Cuántos movimientos de reasignación hubo en enero de 2025 de equipos sin proyecto actual?",
+    "sql": "SELECT COUNT(*) AS Total FROM agenteia.MovimientosEquipos WHERE Existe_En_Inventario = @existe AND Fecha >= @desde AND Fecha < @hasta AND Accion = @accion AND Proyecto_Actual IS NULL;",
+    "parameters": {
+      "@desde": "2025-01-01",
+      "@hasta": "2025-02-01",
+      "@existe": 1,
+      "@accion": "Reasignación"
+    },
+    "signals": [
+      "sin proyecto actual",
+      "sin proyecto registrado",
+      "movimientos de reasignacion",
+      "reasignaciones sin proyecto"
+    ],
+    "temporal": true
+  }
+]

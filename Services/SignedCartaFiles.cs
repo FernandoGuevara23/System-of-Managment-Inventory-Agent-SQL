@@ -7,13 +7,21 @@ public sealed class SignedCartaFiles(IConfiguration config, IHostEnvironment env
 {
     private string Root()
     {
-        var root = Path.GetFullPath(config["Cartas:FirmasArchivo:StorageFolder"] ?? Path.Combine(environment.ContentRootPath, "App_Data", "CartasFirmadas"));
-        var web = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "wwwroot"));
         var source = runtimeSettings.GetSignatureFolder();
+        var useConfiguredInbox = config.GetValue<bool>("Cartas:FirmasArchivo:SeleccionManual")
+            && !config.GetValue<bool>("Cartas:FirmasArchivo:Enabled")
+            && !string.IsNullOrWhiteSpace(source);
+        var root = Path.GetFullPath(useConfiguredInbox
+            ? source!
+            : config["Cartas:FirmasArchivo:StorageFolder"] ?? Path.Combine(environment.ContentRootPath, "App_Data", "CartasFirmadas"));
+        var web = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "wwwroot"));
+        var sameAsInbox = !string.IsNullOrWhiteSpace(source)
+            && root.TrimEnd(Path.DirectorySeparatorChar).Equals(Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
         if (root.Equals(web, StringComparison.OrdinalIgnoreCase) || root.StartsWith(web + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new CartaException("El archivo permanente de firmas debe estar fuera de wwwroot.", 409);
-        if (!string.IsNullOrWhiteSpace(source) && root.TrimEnd(Path.DirectorySeparatorChar).Equals(Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
-            throw new CartaException("La carpeta permanente debe ser diferente de la carpeta de entrada.", 409);
+        if (sameAsInbox && (!config.GetValue<bool>("Cartas:FirmasArchivo:SeleccionManual")
+            || config.GetValue<bool>("Cartas:FirmasArchivo:Enabled")))
+            throw new CartaException("La carpeta permanente solo puede compartir la UNC de entrada con la selección manual y el escáner desactivado.", 409);
         return root;
     }
     public async Task<string> Store(string source, string expectedHash, CancellationToken token)
@@ -50,4 +58,5 @@ public sealed class SignedCartaFiles(IConfiguration config, IHostEnvironment env
             throw new CartaException("El PDF firmado guardado no coincide con su huella registrada. No se mostrará un documento diferente.", 409);
         return bytes;
     }
+
 }

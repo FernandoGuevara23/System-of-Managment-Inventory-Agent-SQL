@@ -1,0 +1,75 @@
+{
+  {
+    "domain": "empleados",
+    "view": "agenteia.Empleados",
+    "description": "Directorio actual de empleados con atributos organizativos y conteos de equipos y registros telefónicos vinculados.",
+    "granularity": "Una fila por empleado, incluso cuando no tiene equipos.",
+    "primaryKey": "Payroll",
+    "columns": {
+      "Departamento": {
+        "description": "Departamento vinculado al catálogo; puede ser NULL."
+      },
+      "Area": {
+        "description": "Área del empleado."
+      },
+      "Puesto": {
+        "description": "Puesto registrado."
+      },
+      "Centro_Costos": {
+        "description": "Código entero de centro de costos."
+      },
+      "Estado_Empleado": {
+        "description": "1 activo, 0 inactivo.",
+        "knownValues": [
+          0,
+          1
+        ]
+      },
+      "Total_Equipos_Asignados": {
+        "description": "Número de equipos actuales asignados al empleado; 0 si ninguno."
+      },
+      "Total_Telefonos_Asignados": {
+        "description": "Número de registros de telefonía vinculados a sus equipos actuales; 0 si ninguno. No implica línea activa."
+      }
+    },
+    "synonyms": {
+      "empleados": [
+        "personal",
+        "colaboradores"
+      ],
+      "Estado_Empleado": [
+        "empleados activos",
+        "empleados inactivos"
+      ],
+      "Centro_Costos": [
+        "centro de costos",
+        "cc"
+      ],
+      "Total_Equipos_Asignados": [
+        "con equipos",
+        "sin equipos",
+        "equipos asignados"
+      ],
+      "Total_Telefonos_Asignados": [
+        "con teléfonos",
+        "sin teléfonos",
+        "teléfonos asignados"
+      ]
+    },
+    "businessRules": [
+      "COUNT(*) cuenta empleados, no equipos. Todos los estados se incluyen salvo filtro explícito.",
+      "Empleados activos: Estado_Empleado = @estado con entero 1. Inactivos: entero 0.",
+      "Con equipos: Total_Equipos_Asignados > @cero; sin equipos = @cero, entero 0.",
+      "Con teléfonos: Total_Telefonos_Asignados > @cero; sin teléfonos = @cero, entero 0.",
+      "COUNT(Total_Equipos_Asignados) no suma equipos: cuenta empleados con valor no NULL. No usar SUM hasta autorizarlo. Para consultar el total individual, usar búsqueda local.",
+      "Payroll, Nombre_Empleado, Manager_Departamento y Manager_Empleado existen físicamente pero quedan fuera del SQL generado; la identidad se consulta por mecanismos locales autorizados."
+    ],
+    "limitations": [
+      "No contiene fechas de alta del empleado, historial de asignación, detalle de equipos, teléfonos, cuentas, correo ni cartas.",
+      "Para saber quién tiene un equipo o ver los equipos de un empleado, usar la búsqueda local sobre EquiposDetalle.",
+      "Las consultas de identidad no deben enviarse a Groq; esta ruta local está pendiente de implementación."
+    ]
+  }
+
+
+}

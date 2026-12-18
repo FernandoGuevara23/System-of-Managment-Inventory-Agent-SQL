@@ -10,11 +10,12 @@ import { tablerListDetails } from '@ng-icons/tabler-icons';
 import { fluentDocumentPdf } from '@ng-icons/fluent-ui';
 import {lucideArrowLeft as remixArrowLeftLine} from '@ng-icons/lucide';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 @Component({
   selector: 'app-scrap-historial',
   standalone: true,
-  imports: [ReporteColumnasComponent, CommonModule, FormsModule, AlertComponent, NgIconComponent, SearchClearDirective],
+  imports: [ReporteColumnasComponent, CommonModule, FormsModule, AlertComponent, NgIconComponent, SearchClearDirective, SearchHighlightComponent],
   viewProviders: [provideIcons({ tablerListDetails, fluentDocumentPdf, remixArrowLeftLine })],
   templateUrl: './scrap-historial.component.html',
   styleUrl: './scrap-historial.component.css'

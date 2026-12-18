@@ -109,8 +109,8 @@
     <article class="user-card">
       <div class="avatar">{{ (usuario.Nombre_Completo || usuario.UserName).charAt(0).toUpperCase() }}</div>
       <div class="user-content">
-        <strong>{{ usuario.Nombre_Completo || usuario.UserName }}</strong>
-        <small>Usuario: {{ usuario.UserName }}</small>
+        <strong><app-search-highlight [text]="usuario.Nombre_Completo || usuario.UserName" [term]="busqueda" /></strong>
+        <small>Usuario: <app-search-highlight [text]="usuario.UserName" [term]="busqueda" /></small>
       </div>
       <div class="user-actions">
         @if (usuario.Id === usuarioActual?.Id) {

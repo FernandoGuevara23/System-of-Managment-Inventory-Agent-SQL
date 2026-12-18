@@ -7,11 +7,12 @@ import { EquiposService } from '../../../../services/equipos.service';
 import { MovimientoEquipo } from '../../../../models/equipos.model';
 import { BadgeComponent } from '../../../../shared/components/badge/badge.component';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 @Component({
   selector: 'app-historial',
   standalone: true,
-  imports: [CommonModule, FormsModule, BadgeComponent, SearchClearDirective],
+  imports: [CommonModule, FormsModule, BadgeComponent, SearchClearDirective, SearchHighlightComponent],
   templateUrl: './historial.component.html',
   styleUrls: ['./historial.component.css'],
 })
@@ -270,6 +271,7 @@ export class HistorialComponent implements OnInit {
       'AGREGADO': 'Agregado',
       'CARTA_AGREGADA_CARPETA': 'Carta firmada agregada',
       'CARTA_PDF_VINCULADO': 'PDF vinculado desde carpeta',
+      'CARTA_PDF_USUARIO_CONFIRMADO': 'PDF firmado confirmado desde el Explorador',
       'CARTA_PDF_FIRMADO_ADJUNTADO': 'Carta firmada agregada',
       'CARTA_FIRMADA_ARCHIVO': 'Carta firmada agregada',
       'CARTA_ENVIADA': 'Carta responsiva enviada',

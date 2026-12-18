@@ -58,4 +58,48 @@ public sealed partial class CartasService
         dto["destinatarios_correo"] = recipients;
         return dto;
     }
+
+    public async Task<cartas_responsiva> SendSignatureReminder(int id, string payroll)
+    {
+        var card = await Find(id);
+        var snapshot = ReadDelivery(card);
+        JsonObject recipient;
+        if (Individual(snapshot))
+        {
+            EnsureOpen(card, snapshot);
+            recipient = Participant(snapshot, payroll);
+            if (Retired(recipient)) throw new CartaException("La persona fue retirada de esta entrega y no puede recibir recordatorios.", 409);
+            if (S(recipient["estado"]) == "FIRMADA") throw new CartaException("La carta de esta persona ya está firmada.", 409);
+            if (S(recipient["estado"]) != "ENVIADO") throw new CartaException("Primero debe enviarse la carta a esta persona para poder recordarle la firma.", 409);
+        }
+        else
+        {
+            if (card.estado == "CERRADA") throw new CartaException("La entrega está cerrada.", 409);
+            if (card.estado == "FIRMADA") throw new CartaException("La carta ya está firmada.", 409);
+            if (card.estado != "ENVIADO") throw new CartaException("Primero debe enviarse la carta para poder recordar la firma.", 409);
+            recipient = DeliveryRecipients(card, snapshot).OfType<JsonObject>()
+                .FirstOrDefault(person => S(person["payroll"]) == payroll)
+                ?? throw new CartaException("El empleado no pertenece a esta carta.", 404);
+        }
+
+        if (S(snapshot["envios_bloqueados_por_pdf"]) == "true")
+            throw new CartaException("La entrega tiene un PDF firmado vinculado; no se enviarán recordatorios.", 409);
+
+        var employee = int.TryParse(payroll, out var number)
+            ? await db.Empleados.AsNoTracking().FirstOrDefaultAsync(person => person.Payroll == number) : null;
+        var address = ValidCurrentEmail(employee, payroll);
+        var emailContext = (JsonObject)snapshot.DeepClone();
+        emailContext["nombre_titular"] = S(recipient["nombre"]);
+        var filename = Individual(snapshot)
+            ? CartaPdf.ParticipantFilename(snapshot, recipient)
+            : CartaPdf.Filename(snapshot);
+        var letterName = Path.GetFileNameWithoutExtension(filename);
+
+        try { await mail.SendReminder(emailContext, address, letterName); }
+        catch (Exception error)
+        {
+            throw new CartaException(error is CartaMailException ? error.Message : "No se pudo enviar el recordatorio de firma.", 502);
+        }
+        return card;
+    }
 }

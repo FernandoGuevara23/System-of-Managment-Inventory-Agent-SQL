@@ -154,7 +154,7 @@
 
   </section>
   <label class="search-field equipment-search">
-    <input class="search-input" type="search" appSearchClear [formControl]="busquedaEquiposControl" placeholder="Service Tag, hostname, IMEI, teléfono, empleado..." aria-label="Buscar equipos por Service Tag, hostname, IMEI, número de teléfono o empleado">
+    <input class="search-input" type="search" appSearchClear [formControl]="busquedaEquiposControl" placeholder="Service Tag, marca, modelo, hostname, IMEI, teléfono, empleado..." aria-label="Buscar equipos por Service Tag, marca, modelo, hostname, IMEI, número de teléfono o empleado">
   </label>
 
 
@@ -172,14 +172,14 @@
     <button type="button" class="equipment-card" (click)="abrirEquipo(equipo)">
       <div class="card-top">
         <div class="equipment-icon detail-link" (click)="abrirDetalleEquipo(equipo); $event.stopPropagation()" role="link" tabindex="0" (keydown.enter)="abrirDetalleEquipo(equipo)">▣</div>
-        <div class="card-title"><h2 class="detail-link" (click)="abrirDetalleEquipo(equipo); $event.stopPropagation()" role="link" tabindex="0" (keydown.enter)="abrirDetalleEquipo(equipo)">Service Tag: {{ equipo.Service_Tag }}</h2>@if (esTelefono(equipo)) { <p>Número telefónico: {{ equipo.Numero_Telefono || '—' }}</p> } @else { <p>Hostname: {{ equipo.Hostname || '—' }}</p> }<p>Marca: {{ equipo.Marca }} · Modelo: {{ equipo.Modelo }}</p></div>
+        <div class="card-title"><h2 class="detail-link" (click)="abrirDetalleEquipo(equipo); $event.stopPropagation()" role="link" tabindex="0" (keydown.enter)="abrirDetalleEquipo(equipo)"><app-search-highlight [text]="'Service Tag: ' + equipo.Service_Tag" [term]="busquedaEquiposControl.value ?? ''" /></h2>@if (esTelefono(equipo)) { <p><app-search-highlight [text]="'Número telefónico: ' + (equipo.Numero_Telefono || '—')" [term]="busquedaEquiposControl.value ?? ''" /></p> } @else { <p><app-search-highlight [text]="'Hostname: ' + (equipo.Hostname || '—')" [term]="busquedaEquiposControl.value ?? ''" /></p> }<p><app-search-highlight [text]="'Marca: ' + equipo.Marca + ' · Modelo: ' + equipo.Modelo" [term]="busquedaEquiposControl.value ?? ''" /></p></div>
         <span class="status" [class.status-assigned]="estadoVisible(equipo) === 'Asignado'" [class.status-loaned]="estadoVisible(equipo) === 'Prestado'" [class.status-inactive]="estadoVisible(equipo) === 'Inactivo'">{{ estadoVisible(equipo) }}</span>
       </div>
       <div class="card-bottom">
-        <span>{{ equipo.Empleado?.Full_Name || 'Sin asignar' }}</span>
-        <span>{{ departamentoDe(equipo) || 'Sin departamento' }}</span>
+        <span><app-search-highlight [text]="equipo.Empleado?.Full_Name || 'Sin asignar'" [term]="busquedaEquiposControl.value ?? ''" /></span>
+        <span><app-search-highlight [text]="departamentoDe(equipo) || 'Sin departamento'" [term]="busquedaEquiposControl.value ?? ''" /></span>
       </div>
-      @if (equipo.Proyecto) { <div class="project-tag">Proyecto: {{ equipo.Proyecto }}</div> }
+      @if (equipo.Proyecto) { <div class="project-tag"><app-search-highlight [text]="'Proyecto: ' + equipo.Proyecto" [term]="busquedaEquiposControl.value ?? ''" /></div> }
     </button>
     }
   </section>

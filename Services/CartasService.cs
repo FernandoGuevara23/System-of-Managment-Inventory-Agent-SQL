@@ -28,6 +28,7 @@ public sealed partial class CartasService(InventarioDbContext db, ICartaPdf pdf,
         var owner = Individual(snapshot) ? Participants(snapshot).OfType<JsonObject>().FirstOrDefault(p => S(p["payroll"]) == c.payroll_titular) : null;
         dto["pdf_firmado_disponible"] = HasStoredSignedPdf(snapshot) || owner != null && HasStoredSignedPdf(owner);
         dto["pdf_vinculado"] = LinkDto(owner ?? snapshot) ?? LinkDto(snapshot);
+        dto["pdf_usuario"] = UserPdfDto(owner ?? snapshot) ?? (owner == null || OwnerHasOriginalUserPdf(c, snapshot, c.payroll_titular) ? UserPdfDto(snapshot) : null);
         dto["tipo_carta"] = CurrentType(c, snapshot);
         dto["co_responsables_activos"] = ActiveCoResponsibilities(c, snapshot);
         dto["seguimiento_individual"] = Individual(snapshot); dto["participantes"] = ParticipantDtos(c, snapshot);
@@ -77,13 +78,13 @@ public sealed partial class CartasService(InventarioDbContext db, ICartaPdf pdf,
         var co = new JsonArray(ids.Select(id => (JsonNode)Person(employees[id])).ToArray());
         var movement = await db.Movimientos_Equipos.Where(m => m.Service_Tag == tag && m.Payroll_Nuevo == payroll && (m.Accion == "CREACION" || m.Accion == "Reasignación")).OrderByDescending(m => m.Fecha).ThenByDescending(m => m.Id).FirstOrDefaultAsync();
         var phoneNumber = await PhoneNumber(e); var hardware = await Hardware(e, phoneNumber);
-        var snapshot = new JsonObject { ["service_tag"] = e.Service_Tag, ["hostname"] = e.Hostname, ["device_type"] = e.Tipo_Equipo, ["numero_telefono"] = phoneNumber, ["imei"] = Null(e.IMEI), ["marca"] = e.Marca, ["modelo"] = e.Modelo, ["brand_model"] = $"{e.Marca} {e.Modelo}".Trim(), ["hardware_description"] = hardware, ["accesorios"] = e.Accesorios?.Trim() ?? "", ["tipo_carta"] = type, ["estado"] = "SIN_ENVIAR", ["observaciones"] = Null(observations), ["notas"] = co.Count > 0 ? Notes(co.OfType<JsonObject>()) : Pick(payload, "notas", "Notas", "observaciones", "Observaciones"), ["payroll_titular"] = payroll, ["nombre_titular"] = owner.Full_Name!.Trim(), ["payroll_secundario"] = co.FirstOrDefault()?["payroll"]?.DeepClone(), ["nombre_secundario"] = co.FirstOrDefault()?["nombre"]?.DeepClone(), ["titular"] = Person(owner), ["co_responsable"] = co.FirstOrDefault()?.DeepClone(), ["co_responsables"] = co, ["firmas"] = new JsonObject { ["empleado"] = owner.Full_Name.Trim(), ["manager"] = Null(owner.Manager), ["administrador"] = Null(fullActor) }, ["fecha_asignacion"] = movement?.Fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) };
+        var snapshot = new JsonObject { ["service_tag"] = e.Service_Tag, ["hostname"] = e.Hostname, ["device_type"] = e.Tipo_Equipo, ["numero_telefono"] = phoneNumber, ["imei"] = Null(e.IMEI), ["mac"] = Null(e.MAC), ["marca"] = e.Marca, ["modelo"] = e.Modelo, ["brand_model"] = $"{e.Marca} {e.Modelo}".Trim(), ["hardware_description"] = hardware, ["accesorios"] = e.Accesorios?.Trim() ?? "", ["tipo_carta"] = type, ["estado"] = "SIN_ENVIAR", ["observaciones"] = Null(observations), ["notas"] = co.Count > 0 ? Notes(co.OfType<JsonObject>()) : Pick(payload, "notas", "Notas", "observaciones", "Observaciones"), ["payroll_titular"] = payroll, ["nombre_titular"] = owner.Full_Name!.Trim(), ["payroll_secundario"] = co.FirstOrDefault()?["payroll"]?.DeepClone(), ["nombre_secundario"] = co.FirstOrDefault()?["nombre"]?.DeepClone(), ["titular"] = Person(owner), ["co_responsable"] = co.FirstOrDefault()?.DeepClone(), ["co_responsables"] = co, ["firmas"] = new JsonObject { ["empleado"] = owner.Full_Name.Trim(), ["manager"] = Null(owner.Manager), ["administrador"] = Null(fullActor) }, ["fecha_asignacion"] = movement?.Fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) };
         if (type == "COMPARTIDA")
         {
             snapshot["formato_participante_version"] = 3;
             snapshot["notas"] = "";
         }
-        var device = new JsonObject(); foreach (var key in new[] { "service_tag", "hostname", "device_type", "imei", "marca", "modelo", "brand_model", "hardware_description", "accesorios", "observaciones" }) Set(device, key, snapshot[key]); snapshot["equipo"] = device;
+        var device = new JsonObject(); foreach (var key in new[] { "service_tag", "hostname", "device_type", "imei", "mac", "numero_telefono", "marca", "modelo", "brand_model", "hardware_description", "accesorios", "observaciones" }) Set(device, key, snapshot[key]); snapshot["equipo"] = device;
         return snapshot;
     }
     private async Task Trace(JsonObject snapshot, string action, string? actor)

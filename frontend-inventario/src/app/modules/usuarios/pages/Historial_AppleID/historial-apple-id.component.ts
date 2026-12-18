@@ -5,11 +5,12 @@ import { EquipoLiberado } from '../../../../models/equipos.model';
 import { EquiposLiberadosService } from '../../../../services/equipos-liberados.service';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
 import { EquiposService } from '../../../../services/equipos.service';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 @Component({
   selector: 'app-historial-apple-id',
   standalone: true,
-  imports: [CommonModule, FormsModule, SearchClearDirective],
+  imports: [CommonModule, FormsModule, SearchClearDirective, SearchHighlightComponent],
   templateUrl: './historial-apple-id.component.html',
   styleUrl: './historial-apple-id.component.css'
 })

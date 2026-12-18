@@ -15,16 +15,15 @@ import { RevisionFirmasArchivo } from '../../../../services/cartas.service';
 import { DialogService, type DialogSeverity } from '../../../../shared/services/dialog.service';
 import { EmailSendingService } from '../../../../shared/services/email-sending.service';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
-import { SubirCartaFirmadaComponent } from '../../../../shared/components/subir-carta-firmada/subir-carta-firmada.component';
-import { VincularPdfCarpetaComponent } from '../../../../shared/components/vincular-pdf-carpeta/vincular-pdf-carpeta.component';
 import { AlertComponent } from '../../../../shared/components/alert/alert.component';
+import { VincularPdfCarpetaComponent } from '../../../../shared/components/vincular-pdf-carpeta/vincular-pdf-carpeta.component';
 
 type ParticipanteVista = CartaParticipante & { cicloArchivado?: number };
 
 @Component({
   selector: 'app-carta-participantes',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgIconComponent, SearchClearDirective, SubirCartaFirmadaComponent, VincularPdfCarpetaComponent, AlertComponent],
+  imports: [CommonModule, FormsModule, NgIconComponent, SearchClearDirective, AlertComponent, VincularPdfCarpetaComponent],
   viewProviders: [provideIcons({ fluentDocumentPdf, simpleMinutemailer, matMarkEmailReadFillOutline })],
   templateUrl: './carta-participantes.component.html',
   styleUrl: './carta-participantes.component.css'
@@ -45,7 +44,7 @@ export class CartaParticipantesComponent implements OnInit {
   historialAbierto: string | null = null;
   mostrarAnteriores = false;
   @ViewChild('employeeDialog', { static: true }) employeeDialog!: ElementRef<HTMLDialogElement>;
-  @ViewChild(VincularPdfCarpetaComponent) selectorPdf?: VincularPdfCarpetaComponent;
+  @ViewChild(VincularPdfCarpetaComponent) selectorCarpeta?: VincularPdfCarpetaComponent;
   agregandoEmpleado = false;
   cargandoEmpleados = false;
   busquedaEmpleado = '';
@@ -59,6 +58,21 @@ export class CartaParticipantesComponent implements OnInit {
     if (!fotoUrl) return '';
     const rutaFoto = fotoUrl.indexOf('/api/empleados/fotos/');
     return rutaFoto >= 0 ? fotoUrl.slice(rutaFoto) : fotoUrl;
+  }
+
+  vincularPdfCarpeta(persona?: CartaParticipante): void {
+    if (persona ? !this.puedeSubirFirma(persona) : !this.puedeSubirFirmaGrupal()) return;
+    this.selectorCarpeta?.abrir(this.carta, persona);
+  }
+
+  carpetaVinculada(carta: CartaResponsiva): void {
+    this.update(carta);
+    this.mostrarMensaje('PDF vinculado desde la carpeta y firma registrada.');
+  }
+
+  ocupadoCarpeta(value: boolean): void {
+    if (value) this.accionActual = 'Vinculando PDF desde la carpeta compartida…';
+    this.busy(value);
   }
   marcarFotoNoDisponible(payroll: number): void {
     this.fotosNoDisponibles.add(payroll);
@@ -131,13 +145,28 @@ export class CartaParticipantesComponent implements OnInit {
   get enviadas() { return this.personas.filter(p => !!p.fecha_envio).length; }
   get pendientes() { return this.personas.filter(p => p.estado === 'SIN_ENVIAR').length; }
   get cerrada() { return this.carta.estado === 'CERRADA'; }
+  esTitular(payroll: string | number | null): boolean {
+    return payroll != null && String(payroll) === String(this.carta.payroll_titular);
+  }
+  puedeEnviarRecordatorio(persona: CartaParticipante): boolean {
+    const state = persona.estado_individual ?? persona.estado;
+    return !this.procesando && !this.cerrada && !this.esRetirado(persona)
+      && this.carta.estado !== 'FIRMADA' && state === 'ENVIADO';
+  }
   puedeSubirFirma(persona: CartaParticipante): boolean {
-    return !this.procesando && !this.esRetirado(persona) && !persona.pdf_firmado_disponible && !persona.pdf_vinculado
-      && !this.cerrada && !['ENVIANDO', 'FIRMADA'].includes(persona.estado_individual ?? persona.estado);
+    return !this.procesando && !this.esRetirado(persona) && !this.cerrada
+      && !!persona.fecha_envio
+      && (persona.estado_individual ?? persona.estado) !== 'ENVIANDO';
+  }
+  puedeVincularPdf(persona: CartaParticipante): boolean {
+    return !this.procesando && !this.esRetirado(persona) && !this.cerrada
+      && (persona.estado_individual ?? persona.estado) !== 'ENVIANDO';
   }
   puedeSubirFirmaGrupal(): boolean {
-    return !this.procesando && !this.carta.pdf_firmado_disponible && !this.carta.pdf_vinculado
-      && !this.cerrada && !['ENVIANDO', 'FIRMADA'].includes(this.carta.estado);
+    return !this.procesando && !this.cerrada && !!this.carta.fecha_envio;
+  }
+  puedeVincularPdfGrupal(): boolean {
+    return !this.procesando && !this.cerrada;
   }
   firmaSubida(result: RevisionFirmasArchivo | CartaResponsiva): void {
     if ('id' in result && 'estado' in result) {
@@ -147,12 +176,16 @@ export class CartaParticipantesComponent implements OnInit {
     }
     this.actualizar();
   }
-  buscarPdf(persona?: CartaParticipante): void {
-    if (this.procesando || this.cerrada || (persona ? this.esRetirado(persona) || persona.estado === 'ENVIANDO' : false)) return;
-    this.selectorPdf?.abrir(this.carta, persona);
+  async seleccionarPdfUsuario(persona?: CartaParticipante): Promise<void> {
+    if (persona ? !this.puedeSubirFirma(persona) : !this.puedeSubirFirmaGrupal()) return;
+    this.accionActual = 'Revisando PDF seleccionado…'; this.busy(true);
+    try {
+      const updated = await this.cartas.seleccionarPdfUsuario(this.carta.id, persona?.payroll);
+      if (updated && !this.destroyRef.destroyed) {
+        this.update(updated); this.mostrarMensaje('Movimiento realizado. Referencia registrada sin copiar el PDF.');
+      }
+    } finally { if (!this.destroyRef.destroyed) this.busy(false); }
   }
-  vinculoOcupado(ocupado: boolean): void { this.accionActual = ocupado ? 'Seleccionando PDF de la carpeta…' : ''; this.busy(ocupado); }
-  pdfVinculado(carta: CartaResponsiva): void { this.update(carta); this.mostrarMensaje('PDF vinculado correctamente.'); }
 
   estado(persona: CartaParticipante): string {
     const labels: Record<string, string> = { RETIRADO: 'Retirado', SIN_ENVIAR: 'Sin enviar', ENVIANDO: 'Envío por verificar', ENVIADO: 'Enviada', FIRMADA: 'Firmada', CERRADA: 'Cancelada', ERROR_ENVIO: 'Revisar envío' };
@@ -173,7 +206,8 @@ export class CartaParticipantesComponent implements OnInit {
       PARTICIPANTE_RETIRADO: 'Retirado del equipo compartido', INICIO_ENVIO: 'Envío iniciado', ENVIADO: 'Correo enviado', ERROR_ENVIO: 'No se pudo confirmar el envío',
       ERROR_PDF: 'No se pudo generar el PDF', CORREO_INVALIDO: 'Correo del empleado pendiente de corregir',
       PDF_FIRMADO_ADJUNTADO: 'Carta firmada agregada', FIRMA_POR_ARCHIVO: 'Carta firmada agregada',
-      CARTA_AGREGADA_CARPETA: 'Carta firmada agregada', FIRMA_REGISTRADA: 'Firma registrada', CARTA_PDF_VINCULADO: 'PDF vinculado desde carpeta'
+      CARTA_AGREGADA_CARPETA: 'Carta firmada agregada', FIRMA_REGISTRADA: 'Firma registrada', CARTA_PDF_VINCULADO: 'PDF vinculado desde carpeta',
+      CARTA_PDF_USUARIO_CONFIRMADO: 'PDF firmado confirmado desde el Explorador'
     };
     return labels[accion] ?? accion;
   }
@@ -288,8 +322,20 @@ export class CartaParticipantesComponent implements OnInit {
   }
   enviar(persona: CartaParticipante): void {
     if (this.procesando || this.cerrada || this.carta.estado === 'FIRMADA' || this.esRetirado(persona) || persona.estado === 'FIRMADA') return;
-    const reenvio = persona.estado !== 'SIN_ENVIAR';
+    const reenvio = !!persona.fecha_envio;
     this.ejecutar(this.cartas.enviarParticipante(this.carta.id, persona.payroll, reenvio), 'Carta enviada a ' + persona.nombre + '.', true);
+  }
+  enviarRecordatorio(persona: CartaParticipante): void {
+    if (!this.puedeEnviarRecordatorio(persona)) return;
+    this.ejecutar(this.cartas.enviarRecordatorioFirma(this.carta.id, persona.payroll),
+      'Recordatorio de firma enviado a ' + persona.nombre + '.', true,
+      'Enviando recordatorio de firma…', 'Recordatorio enviado', 'No se pudo enviar el recordatorio');
+  }
+  enviarRecordatorioLegacy(persona: { payroll: string | number | null; nombre: string | null }): void {
+    if (this.procesando || this.cerrada || this.carta.estado !== 'ENVIADO' || persona.payroll == null) return;
+    this.ejecutar(this.cartas.enviarRecordatorioFirma(this.carta.id, persona.payroll),
+      'Recordatorio de firma enviado a ' + (persona.nombre ?? 'la persona') + '.', true,
+      'Enviando recordatorio de firma…', 'Recordatorio enviado', 'No se pudo enviar el recordatorio');
   }
   enviarPendientes(): void {
     if (this.procesando || this.cerrada || this.carta.estado === 'FIRMADA' || !this.pendientes) return;
@@ -341,7 +387,7 @@ export class CartaParticipantesComponent implements OnInit {
   }
   enviarGrupal(): void {
     if (this.procesando || this.cerrada || this.carta.estado === 'FIRMADA' || this.carta.seguimiento_individual) return;
-    const reenvio = this.carta.estado === 'ENVIADO';
+    const reenvio = !!this.carta.fecha_envio;
     this.ejecutar(this.cartas.enviarCarta(this.carta.id, reenvio), 'Carta enviada correctamente.', true);
   }
   cerrarCarta(): void {

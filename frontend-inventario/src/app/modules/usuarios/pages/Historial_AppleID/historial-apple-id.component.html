@@ -27,14 +27,14 @@
         </thead>
         <tbody>
           <tr *ngFor="let registro of registrosFiltrados">
-            <td><span class="origin" [class.historical]="registro.Origen !== 'Actual'">{{ registro.Origen || '—' }}</span></td>
+            <td><span class="origin" [class.historical]="registro.Origen !== 'Actual'"><app-search-highlight [text]="registro.Origen || '—'" [term]="termino" /></span></td>
             <td>{{ (registro.Fecha_Liberacion || registro.Fecha) | date:'dd/MM/yyyy' }}</td>
-            <td><strong>{{ registro.Service_Tag }}</strong></td>
-            <td>{{ registro.Marca || '—' }} {{ registro.Modelo || '' }}</td>
-            <td>{{ registro.IMEI || '—' }}</td>
-            <td>{{ registro.Apple_ID || '—' }}</td>
-            <td>{{ registro.Password_apple || '—' }}</td>
-            <td>{{ registro.Nombre_Empleado_Anterior || '—' }}<small>{{ registro.Payroll_Anterior || '—' }}</small></td>
+            <td><strong><app-search-highlight [text]="registro.Service_Tag" [term]="termino" /></strong></td>
+            <td><app-search-highlight [text]="(registro.Marca || '—') + ' ' + (registro.Modelo || '')" [term]="termino" /></td>
+            <td><app-search-highlight [text]="registro.IMEI || '—'" [term]="termino" /></td>
+            <td><app-search-highlight [text]="registro.Apple_ID || '—'" [term]="termino" /></td>
+            <td><app-search-highlight [text]="registro.Password_apple || '—'" [term]="termino" /></td>
+            <td><app-search-highlight [text]="registro.Nombre_Empleado_Anterior || '—'" [term]="termino" /><small><app-search-highlight [text]="registro.Payroll_Anterior || '—'" [term]="termino" /></small></td>
           </tr>
         </tbody>
       </table>

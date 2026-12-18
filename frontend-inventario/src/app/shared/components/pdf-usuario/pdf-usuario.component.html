@@ -1,0 +1,40 @@
+<dialog #ventana aria-labelledby="pdf-usuario-titulo" (cancel)="$event.preventDefault(); cerrar()" [attr.aria-busy]="ocupado">
+  <header>
+    <div><h2 id="pdf-usuario-titulo">{{ solicitud?.consulta ? 'Ver PDF firmado' : 'Confirmar firma' }}</h2></div>
+  </header>
+  <div class="content">
+    <input #entrada type="file" accept=".pdf,application/pdf" class="file-input" aria-label="Seleccionar PDF firmado" [disabled]="ocupado || !contexto" (change)="seleccionar($event)" />
+    @if (cargando) { <p role="status">Consultando la carta…</p> }
+    @if (!solicitud?.consulta && (archivo || validando)) {
+      <p class="filename">{{ archivo?.name || 'Leyendo archivo…' }}</p>
+    }
+    @if (contexto; as carta) {
+      @if (solicitud?.consulta) {
+        <div class="context"><div><span>Empleado</span><strong>{{ carta.nombre }}</strong>@if (carta.payroll) { <small>Nómina {{ carta.payroll }}</small> }</div><div><span>Equipo</span><strong>{{ carta.equipo }}</strong></div></div>
+        <p class="notice">El PDF permanece en tu carpeta. Selecciónalo desde el Explorador y se visualizará aquí en el programa.</p>
+        @if (carta.referencia) { <p class="reference"><strong>Archivo registrado:</strong> {{ carta.referencia.nombre }}</p> }
+        @if (carta.fechaFirma) { <p class="reference">Firma registrada: <strong>{{ carta.fechaFirma | date:'dd/MM/yyyy · HH:mm' }}</strong>. Su fecha se conservará.</p> }
+        <details class="location"><summary>Ubicación de las cartas</summary><p>Copia esta ruta en la barra de direcciones del selector de Windows:</p><code>{{ ruta }}</code></details>
+        <div class="picker">
+          <button class="primary" type="button" [disabled]="ocupado" (click)="elegir()">{{ archivo ? 'Cambiar PDF' : 'Seleccionar PDF del Explorador' }}</button>
+          <span>{{ validando ? 'Leyendo PDF…' : archivo?.name || 'Ningún archivo seleccionado' }}</span>
+        </div>
+        @if (aviso) { <p class="notice" role="status">{{ aviso }}</p> }
+      }
+    }
+    @if (vistaPrevia) {
+      <div class="preview-heading"><strong>Vista previa</strong></div>
+      <iframe [src]="vistaPrevia" title="Vista previa del PDF seleccionado"></iframe>
+    }
+    @if (!solicitud?.consulta && archivo) { <p class="notice">Al confirmar la firma, el PDF se guardará en la carpeta compartida y quedará disponible desde Ver carta firmada.</p> }
+    @if (solicitud?.consulta && contexto) { <p class="hint">Esta consulta no modifica la firma ni el historial. Al cerrar se libera el archivo seleccionado.</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+  </div>
+  <footer>
+    @if (solicitud?.consulta) {
+      <span>El PDF no se sube ni se copia.</span><button type="button" [disabled]="guardando" (click)="cerrar()">Cerrar</button>
+    } @else {
+      <div><button type="button" [disabled]="guardando" (click)="cerrar()">Cancelar</button><button class="primary" type="button" [disabled]="ocupado || soloConsulta || !archivo || !contexto" (click)="guardar()">{{ guardando ? 'Confirmando…' : 'Confirmar firma' }}</button></div>
+    }
+  </footer>
+</dialog>

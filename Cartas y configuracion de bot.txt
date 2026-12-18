@@ -1,0 +1,47 @@
+  <ItemGroup><Content Include="Cartas/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+	<ItemGroup>
+		<None Update="Archivos_Agente\Prompts\sql-generation.txt">
+		  <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+		  <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+		</None>
+	</ItemGroup>
+  <ItemGroup>
+    <Folder Include="Database\Migrations\" />
+  </ItemGroup>
+	<ItemGroup>
+	  <Content Update="Archivos_Agente\Knowledge\catalog.json">
+	    <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+	  </Content>
+	  <Content Update="Archivos_Agente\Knowledge\inventario.json">
+	    <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+	  </Content>
+	  <Content Update="Archivos_Agente\Knowledge\movimientos.json">
+	    <CopyToOutputDirectory>
+				PreserveNewest
+			</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>
+				PreserveNewest
+			</CopyToPublishDirectory>
+	  </Content>
+	</ItemGroup>
+
+
+Ahora utilizaremos este formato para la cartas 
+C:\Users\Invitado\Desktop\TRG2.0_VNET\TRG2.0_VNET\Cartas\FO-ITS-005_IT_Asset_Agreement_R04_Nuevo_v12.html
+Los datos son los sigueintes:
+Empleado
+Full Name, Employe:Nuber 

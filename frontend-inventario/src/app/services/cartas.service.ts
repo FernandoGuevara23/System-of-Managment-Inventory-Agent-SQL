@@ -1,7 +1,7 @@
 import { NotificacionesService } from './notificaciones.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
-import { map, Observable, tap } from 'rxjs';
+import { map, Observable, tap, timeout } from 'rxjs';
 import {
   ApiResponse,
   CartaResponsiva,
@@ -12,12 +12,16 @@ import {
 import { Empleado, EquipoAsignado } from '../models/empleados.model';
 import { Equipo } from '../models/equipos.model';
 import { DialogService } from '../shared/services/dialog.service';
+import { PdfUsuarioService } from './pdf-usuario.service';
 
 export interface RevisionFirmasArchivo {
   enabled: boolean; running: boolean; checkedAt: string | null; message: string; signed: number; issues: string[]; added: string[];
 }
 export interface CarpetaFirmasArchivo {
   folder: string; enabled: boolean; maxFileBytes: number;
+}
+export interface OpcionesCargaDirecta {
+  enabled: boolean; maxFileBytes: number;
 }
 export interface DestinoFirmaArchivo { relativePath: string; name: string; }
 export interface OpcionesDestinoFirmaArchivo {
@@ -45,7 +49,8 @@ export class CartaResponsivaService {
   constructor(
     private readonly http: HttpClient,
     private readonly dialogs: DialogService,
-    private readonly notificaciones: NotificacionesService
+    private readonly notificaciones: NotificacionesService,
+    private readonly pdfUsuario: PdfUsuarioService
   ) {}
 
   private actualizarNotificaciones<T>(request: Observable<T>): Observable<T> {
@@ -73,6 +78,9 @@ export class CartaResponsivaService {
   carpetaFirmasArchivo(): Observable<ApiResponse<CarpetaFirmasArchivo>> {
     return this.http.get<ApiResponse<CarpetaFirmasArchivo>>(`${this.apiUrl}/firmas-archivo/carpeta`);
   }
+  opcionesCargaDirecta(): Observable<ApiResponse<OpcionesCargaDirecta>> {
+    return this.http.get<ApiResponse<OpcionesCargaDirecta>>(`${this.apiUrl}/firmas-archivo/opciones-carga-directa`);
+  }
   destinosFirmaArchivo(relativePath = ''): Observable<ApiResponse<OpcionesDestinoFirmaArchivo>> {
     const params = relativePath ? new HttpParams().set('folder', relativePath) : new HttpParams();
     return this.http.get<ApiResponse<OpcionesDestinoFirmaArchivo>>(`${this.apiUrl}/firmas-archivo/destinos`, { params });
@@ -88,13 +96,12 @@ export class CartaResponsivaService {
     const target = payroll === undefined ? `${this.apiUrl}/${cartaId}` : `${this.apiUrl}/${cartaId}/participantes/${encodeURIComponent(payroll)}`;
     return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${target}/pdf-vinculado`, { archivoId, ciclo, vinculoAnterior }));
   }
-  subirFirmaArchivo(archivo: File, cartaId?: number, payroll?: string, destino?: string): Observable<ApiResponse<{ nombre: string; revision?: RevisionFirmasArchivo; carta?: CartaResponsiva }>> {
+  subirFirmaArchivo(archivo: File, cartaId?: number, payroll?: string): Observable<ApiResponse<{ nombre: string; revision?: RevisionFirmasArchivo; carta?: CartaResponsiva }>> {
     const form = new FormData();
     form.append('archivo', archivo, archivo.name);
     const url = cartaId === undefined ? `${this.apiUrl}/firmas-archivo/subir` : `${this.apiUrl}/firmas-archivo/${cartaId}/subir`;
     if (cartaId === undefined) form.append('confirmar', 'true');
     if (payroll !== undefined) form.append('payroll', payroll);
-    if (cartaId !== undefined) form.append('destino', destino ?? '');
     return this.actualizarNotificaciones(this.http.post<ApiResponse<{ nombre: string; revision?: RevisionFirmasArchivo; carta?: CartaResponsiva }>>(url, form));
   }
   verificarFirmasArchivo(incluirExistentes = false): Observable<ApiResponse<RevisionFirmasArchivo>> {
@@ -321,6 +328,10 @@ export class CartaResponsivaService {
     return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes/${encodeURIComponent(payroll)}/enviar`, { confirmar_reenvio: confirmar }));
   }
 
+  enviarRecordatorioFirma(id: number, payroll: string | number): Observable<ApiResponse<CartaResponsiva>> {
+    return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes/${encodeURIComponent(payroll)}/recordatorio`, {}));
+  }
+
   enviarPendientes(id: number): Observable<ApiResponse<CartaResponsiva> & { resultados?: { payroll: string; success: boolean; error?: string }[] }> {
     return this.actualizarNotificaciones(this.http.post<ApiResponse<CartaResponsiva> & { resultados?: { payroll: string; success: boolean; error?: string }[] }>(`${this.apiUrl}/${id}/enviar-pendientes`, {}));
   }
@@ -346,7 +357,11 @@ export class CartaResponsivaService {
     return this.actualizarNotificaciones(this.http.patch<ApiResponse<CartaResponsiva>>(`${this.apiUrl}/${id}/participantes/${encodeURIComponent(payroll)}/marcar-firmada`, {}));
   }
 
-  verPdf(id: number, payroll?: string, historico = false, ciclo?: number, filename?: string | null): void {
+  seleccionarPdfUsuario(id: number, payroll?: string): Promise<CartaResponsiva | null> {
+    return this.pdfUsuario.abrir(id, payroll);
+  }
+
+  verPdf(id: number, payroll?: string, historico = false, ciclo?: number, filename?: string | null, referenciaUsuario = false): void {
     const ventana = window.open('', '_blank');
     if (!ventana) {
       void this.dialogs.alert(
@@ -365,6 +380,26 @@ export class CartaResponsivaService {
     const query = new URLSearchParams();
     if (historico) query.set('historico', 'true');
     if (ciclo !== undefined) query.set('ciclo', String(ciclo));
-    ventana.location.replace(url + (query.size ? '?' + query.toString() : ''));
+    const destination = url + (query.size ? '?' + query.toString() : '');
+    if (historico) { ventana.location.replace(destination); return; }
+    this.pdfUsuario.contexto(id, payroll, ciclo).pipe(timeout(15000)).subscribe({
+      next: result => {
+        if (!result.success || !result.data) {
+          ventana.close(); void this.dialogs.alert(result.error ?? 'No se pudo consultar el documento.', 'Ver carta', 'error'); return;
+        }
+        if (result.data.referencia) {
+          if (result.data.archivoAnteriorDisponible) {
+            if (!ventana.closed) ventana.location.replace(destination);
+          } else {
+            ventana.close();
+            void this.pdfUsuario.abrir(id, payroll, ciclo, true, result.data);
+          }
+        } else if (!ventana.closed) ventana.location.replace(destination);
+      },
+      error: error => {
+        ventana.close();
+        void this.dialogs.alert(error.error?.error ?? 'No se pudo consultar la carta. Inténtalo nuevamente.', 'Ver carta', 'error');
+      }
+    });
   }
 }

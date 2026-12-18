@@ -1,0 +1,162 @@
+{
+  "domain": "movimientos_equipos",
+  "view": "agenteia.MovimientosEquipos",
+  "description": "Historial de movimientos enriquecido con atributos del equipo presentes en el inventario actual, mediante la relación autorizada por Service_Tag. Conserva movimientos sin coincidencia en el inventario actual.",
+  "granularity": "Cada fila representa un movimiento. Un equipo puede aparecer muchas veces. No representa una fila por equipo ni un inventario histórico.",
+  "primaryKey": "Movimiento_Id",
+  "columns": {
+    "Movimiento_Id": {
+      "description": "Identificador único del movimiento."
+    },
+    "Service_Tag": {
+      "description": "Identificador del equipo relacionado con el movimiento. Puede no contar con una coincidencia en el inventario actual."
+    },
+    "Accion": {
+      "description": "Código original de la operación registrada; no describe necesariamente un estado actual del equipo.",
+      "knownValues": [
+        "IMPORTACION_LINEA",
+        "CREACION",
+        "ACTUALIZACION",
+        "Reasignación",
+        "CARTA_CREADA",
+        "CARTA_CERRADA",
+        "ENVIO_A_SCRAP",
+        "ENVIADO_A_RECICLADORA",
+        "CARTA_ENVIADA",
+        "CARGA_MASIVA",
+        "ENVIO_A_DONACION",
+        "CARTA_FIRMADA_ARCHIVO",
+        "Cambio de línea",
+        "PARTICIPANTE_AGREGADO",
+        "PARTICIPANTE_RETIRADO",
+        "CARTA_PDF_VINCULADO",
+        "ENVIADO_A_DONACION",
+        "ENVIADO_A_PRODUCCION",
+        "ENVIO_A_PRODUCCION",
+        "ENVIO_A_VENTA",
+        "PRESTAMO",
+        "ENVIADO_A_VENTA",
+        "DEVOLUCION_PRESTAMO",
+        "CARTA_PDF_FIRMADO_ADJUNTADO",
+        "REGRESO_STOCK",
+        "CARTA_AGREGADA_CARPETA",
+        "CARTA_PDF_USUARIO_CONFIRMADO"
+      ]
+    },
+    "Fecha": {
+      "description": "Fecha y hora registrada del movimiento. Es la única columna temporal autorizada en este dominio."
+    },
+    "Modulo": {
+      "description": "Módulo asociado al movimiento. Sus valores posibles no están documentados de forma exhaustiva."
+    },
+    "Marca_Actual": {
+      "description": "Marca del equipo en el inventario actual. NULL si no existe coincidencia o la marca no está registrada."
+    },
+    "Modelo_Actual": {
+      "description": "Modelo del equipo en el inventario actual. Puede ser NULL."
+    },
+    "Tipo_Equipo_Actual": {
+      "description": "Tipo de equipo registrado actualmente. Puede ser NULL."
+    },
+    "Estado_Actual": {
+      "description": "Estado actual del equipo en el inventario; no es el estado que tenía en la fecha del movimiento. Puede ser NULL."
+    },
+    "Proyecto_Actual": {
+      "description": "Proyecto del equipo en el inventario actual, no el proyecto en el momento del movimiento. NULL puede indicar ausencia de coincidencia o ausencia de proyecto registrado; distinguir con Existe_En_Inventario."
+    },
+    "Existe_En_Inventario": {
+      "description": "Indicador entero de coincidencia actual por Service_Tag. 1 si el movimiento tiene equipo coincidente en la vista Inventario; 0 si no tiene coincidencia. No indica el motivo de una ausencia.",
+      "knownValues": [
+        0,
+        1
+      ]
+    }
+  },
+  "synonyms": {
+    "movimientos": [
+      "historial",
+      "operaciones",
+      "eventos"
+    ],
+    "Reasignación": [
+      "reasignaciones",
+      "reasignaron",
+      "fueron reasignados",
+      "fueron reasignadas"
+    ],
+    "CREACION": [
+      "creaciones",
+      "registros creados"
+    ],
+    "ACTUALIZACION": [
+      "actualizaciones"
+    ],
+    "PRESTAMO": [
+      "préstamos",
+      "préstamo"
+    ],
+    "IMPORTACION_LINEA": [
+      "importaciones de línea"
+    ],
+    "ENVIO_A_SCRAP": [
+      "envíos a scrap"
+    ],
+    "Marca_Actual": [
+      "marca",
+      "marcas",
+      "marca actual"
+    ],
+    "Modelo_Actual": [
+      "modelo",
+      "modelos",
+      "modelo actual"
+    ],
+    "Tipo_Equipo_Actual": [
+      "tipo de equipo",
+      "tipos de equipo"
+    ],
+    "Estado_Actual": [
+      "estado actual",
+      "equipos disponibles",
+      "equipos inactivos",
+      "equipos reasignados"
+    ],
+    "Proyecto_Actual": [
+      "proyecto",
+      "proyectos",
+      "proyecto actual"
+    ],
+    "Existe_En_Inventario": [
+      "equipo actual",
+      "equipos en el inventario actual",
+      "sin coincidencia actual"
+    ]
+  },
+  "businessRules": [
+    "COUNT(*) cuenta movimientos de acuerdo con los filtros.",
+    "COUNT(DISTINCT Service_Tag) cuenta equipos distintos con movimientos de acuerdo con los filtros.",
+    "No confundir movimientos, equipos distintos con movimientos y el total del inventario actual.",
+    "Al proyectar, filtrar, agrupar, ordenar o contar cualquier columna con sufijo _Actual, es obligatorio incluir Existe_En_Inventario = @existe con el valor entero JSON 1.",
+    "La única forma autorizada de filtrar Existe_En_Inventario es Existe_En_Inventario = @existe, exactamente una vez; @existe debe ser un número entero 0 o 1. No utilizar cadenas, literales SQL, otros operadores, nombres alternativos ni OR cuando exista este filtro.",
+    "Para movimientos sin coincidencia actual usar Existe_En_Inventario = @existe con valor entero 0; no afirmar que fueron eliminados ni asumir el motivo de la ausencia.",
+    "Para comparar movimientos con y sin coincidencia actual, agrupar por Existe_En_Inventario sin utilizar atributos con sufijo _Actual. No mezclar atributos actuales con movimientos sin coincidencia.",
+    "Un valor NULL en Proyecto_Actual con Existe_En_Inventario = 1 significa que no hay proyecto actual registrado. No presentarlo como nombre de un proyecto.",
+    "Con Existe_En_Inventario = 0, los atributos actuales procedentes del inventario son NULL. No confundirlo con un equipo existente sin atributo registrado.",
+    "Los filtros temporales corresponden siempre a Fecha del movimiento; respetar los parámetros temporales autorizados por el backend.",
+    "Una reasignación es Accion = @accion con el código original Reasignación. La marca, el modelo, el estado y el proyecto agrupados son actuales, no históricos.",
+    "Si se solicita cuántos equipos distintos fueron reasignados, usar COUNT(DISTINCT Service_Tag), no COUNT(*).",
+    "Si se solicita cuántas reasignaciones ocurrieron, usar COUNT(*), no COUNT(DISTINCT Service_Tag).",
+    "Para listados y agrupaciones respetar el límite de filas definido por el validador.",
+    "Utilizar los códigos originales de Accion. No asumir equivalencias entre códigos similares; sus valores conocidos no son necesariamente exhaustivos.",
+    "No usar JOIN, subconsultas, SELECT *, columnas de otras vistas ni fechas literales para el SQL generado.",
+    "Si la pregunta exige atributos históricos, equipos sin movimientos o datos no presentes en esta vista, devolver unsupported o clarification en lugar de inventar una consulta."
+  ],
+  "limitations": [
+    "No contiene equipos actuales que nunca tuvieron movimientos, porque la vista parte de Movimientos. No permite calcular cuántos equipos del inventario nunca tuvieron movimientos.",
+    "Los atributos con sufijo _Actual describen el inventario actual, no atributos históricos a la fecha del movimiento.",
+    "No contiene nombres de empleados, nómina, teléfonos, IMEI, cuentas, cartas detalladas, contraseñas, departamento, área, ubicación, categoría ni fecha de creación del equipo.",
+    "No contiene Detalle del movimiento. No buscar información dentro de un trace no disponible.",
+    "No representa una lista única de existencias actuales.",
+    "El motivo por el que un equipo no tiene coincidencia actual no está documentado por esta vista."
+  ]
+}

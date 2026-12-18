@@ -1,11 +1,17 @@
 <section class="delivery" aria-label="Cartas por participante" [attr.aria-busy]="procesando">
   <header class="delivery-heading">
-    <div class="equipment-heading"><span class="equipment-icon"><ng-icon name="fluentDocumentPdf" size="1.6rem" aria-hidden="true" /></span><div><h3>{{ carta.hostname || carta.datos_json?.['numero_telefono'] }}</h3><p>Service Tag: {{ carta.service_tag }}</p></div></div>
+    <div class="equipment-heading"><span class="equipment-icon"><ng-icon name="fluentDocumentPdf" size="1.6rem" aria-hidden="true" /></span><div>
+      @if (carta.device_type === 'CELLPHONE') {
+        <h3>Service Tag: {{ carta.service_tag }}</h3><p>{{ carta.datos_json?.['numero_telefono'] }}</p>
+      } @else {
+        <h3>{{ carta.hostname || carta.datos_json?.['numero_telefono'] }}</h3><p>Service Tag: {{ carta.service_tag }}</p>
+      }
+    </div></div>
     <div class="delivery-header-actions">
       <button class="primary" type="button" [disabled]="procesando || cerrada || agregandoEmpleado || cargandoEmpleados" (click)="abrirAgregar()">+ Agregar empleado</button>
       @if (!cerrada) { <button type="button" class="retire-button" [disabled]="procesando" (click)="cerrarCarta()">Cerrar carta</button> }
       <button class="archive-button" type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, true)"><ng-icon name="fluentDocumentPdf" size="1.1rem" aria-hidden="true" />Carta Principal</button>
-      @if (carta.seguimiento_individual && carta.pdf_vinculado) { <a class="archive-button" [href]="'/api/cartas/' + carta.id + '/pdf-vinculado'" target="_blank" rel="noopener">PDF vinculado original ↗</a> }
+      @if (carta.seguimiento_individual && carta.pdf_vinculado) { <a class="archive-button" [href]="'/api/cartas/' + carta.id + '/pdf-vinculado'" target="_blank" rel="noopener">Carta vinculada original ↗</a> }
 
     </div>
   </header>
@@ -58,7 +64,7 @@
         @for (persona of carta.destinatarios_correo ?? []; track persona.payroll) {
         <p>
           <strong>{{ persona.nombre }}</strong><br />Correo: {{ persona.correo_actual || 'Sin correo registrado' }}<br />
-          <br />Nombre de la carta: {{ carta.pdf_vinculado?.nombre || persona.nombre_archivo || 'No se encontro el nombre' }}<br />
+          <br />Nombre de la carta: {{ carta.pdf_usuario?.nombre || carta.pdf_vinculado?.nombre || persona.nombre_archivo || 'No se encontro el nombre' }}<br />
 
 
 
@@ -67,16 +73,22 @@
         }
       </div>
       <div class="tools">
-        <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, cerrada && !carta.pdf_firmado_disponible && !carta.pdf_vinculado, undefined, carta.pdf_vinculado?.nombre)">{{ carta.pdf_vinculado ? 'Ver PDF vinculado' : carta.pdf_firmado_disponible ? 'PDF firmado' : cerrada ? 'Ver PDF histórico' : 'PDF vigente' }}</button>
-        @if (!cerrada) { <button type="button" [disabled]="procesando" (click)="buscarPdf()">{{ carta.pdf_vinculado || carta.pdf_firmado_disponible ? 'Cambiar vínculo PDF' : 'Buscar PDF en carpeta' }}</button> }
-        @if (!carta.pdf_firmado_disponible && !carta.pdf_vinculado) {
-          <app-subir-carta-firmada #cargaFirmaIndividual [disabled]="!puedeSubirFirmaGrupal()" [cartaId]="carta.id" [payroll]="carta.seguimiento_individual ? carta.payroll_titular : undefined" [contexto]="carta.nombre_titular + ' · Nómina ' + carta.payroll_titular" (guardado)="firmaSubida($event)" />
-          <button class="signed-upload-button" type="button" [disabled]="!puedeSubirFirmaGrupal()" [attr.title]="puedeSubirFirmaGrupal() ? 'Agregar PDF firmado' : 'Disponible después de enviar el correo'" (click)="cargaFirmaIndividual.abrir()">Agregar carta firmada</button>
+        <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, cerrada && !carta.pdf_usuario && !carta.pdf_firmado_disponible && !carta.pdf_vinculado, undefined, carta.pdf_usuario?.nombre || carta.pdf_vinculado?.nombre, !!carta.pdf_usuario)">{{ carta.pdf_usuario ? 'Ver Carta firmada' : carta.pdf_vinculado ? 'Ver Carta vinculada' : carta.pdf_firmado_disponible ? 'Carta firmada' : cerrada ? 'Ver Carta histórica' : 'Carta vigente' }}</button>
+        @if (!cerrada) {
+          @if (carta.estado !== 'FIRMADA') { <button class="signed-upload-button" type="button" [disabled]="!puedeSubirFirmaGrupal()" (click)="seleccionarPdfUsuario()">Agregar Carta firmada</button> }
+          <button class="signed-upload-button" type="button" [disabled]="!puedeVincularPdfGrupal()" (click)="vincularPdfCarpeta()">{{ carta.estado === 'FIRMADA' || carta.pdf_usuario || carta.pdf_firmado_disponible || carta.pdf_vinculado ? 'Cambiar carta' : 'Vincular Carta de la carpeta' }}</button>
         }
-        <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA'" (click)="enviarGrupal()">{{ carta.estado === 'ENVIADO' ? 'Reenviar correo' : 'Enviar correo' }}</button>
+        <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA'" (click)="enviarGrupal()">{{ carta.fecha_envio ? 'Reenviar carta' : 'Enviar carta' }}</button>
+        @if (carta.estado === 'ENVIADO' && carta.destinatarios_correo?.length) {
+          @for (persona of carta.destinatarios_correo; track persona.payroll) {
+            @if (esTitular(persona.payroll)) {
+              <button type="button" class="send-button" [disabled]="procesando || cerrada" (click)="enviarRecordatorioLegacy(persona)">Enviar recordatorio a {{ persona.nombre }}</button>
+            }
+          }
+        }
         <!-- <button class="primary" type="button" [disabled]="procesando || carta.estado !== 'ENVIADO'" (click)="firmarGrupal()">Registrar firma</button> -->
       </div>
-        <p class="action-explanation">{{ cerrada ? 'Carta cancelada: solo consulta histórica.' : carta.estado === 'FIRMADA' ? 'Firma registrada: no se permiten nuevos envíos ni firmas.' : carta.estado === 'SIN_ENVIAR' ? 'Envía la carta para registrar la firma.' : 'Puedes reenviar o registrar la firma recibida.' }}</p>
+        <p class="action-explanation">{{ cerrada ? 'Carta cancelada: solo consulta histórica.' : !carta.fecha_envio ? 'Envía primero la carta por correo para habilitar la carga del PDF firmado.' : carta.pdf_usuario ? 'PDF firmado registrado. Puedes consultar el documento o actualizarlo.' : carta.estado === 'FIRMADA' ? 'Firma registrada. Puedes asociar el PDF conservando su fecha.' : 'Puedes agregar el PDF firmado desde tu equipo.' }}</p>
       </section>
     }
     @if (carta.tipo_carta === 'COMPARTIDA' || carta.seguimiento_individual || (carta.participantes?.length ?? 0) > 0) {
@@ -93,9 +105,17 @@
       <div><h4>Cartas por empleados</h4></div>
       @if (!carta.seguimiento_individual && carta.tipo_carta === 'COMPARTIDA') {
         <div class="tools">
-          <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, cerrada && !carta.pdf_firmado_disponible && !carta.pdf_vinculado, undefined, carta.pdf_vinculado?.nombre)">{{ carta.pdf_firmado_disponible ? 'PDF firmado' : carta.pdf_vinculado ? 'Ver PDF vinculado' : cerrada ? 'Ver PDF histórico' : 'Ver carta' }}</button>
-          @if (!carta.pdf_firmado_disponible) { <button type="button" [disabled]="procesando" (click)="buscarPdf()">{{ carta.pdf_vinculado ? 'Cambiar vínculo PDF' : 'Buscar PDF en carpeta' }}</button> }
-          <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA'" (click)="enviarGrupal()"><ng-icon name="simpleMinutemailer" size="1.15rem" aria-hidden="true" />{{ carta.estado === 'ENVIADO' ? 'Reenviar carta grupal' : 'Enviar carta grupal' }}</button>
+          <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, undefined, cerrada && !carta.pdf_usuario && !carta.pdf_firmado_disponible && !carta.pdf_vinculado, undefined, carta.pdf_usuario?.nombre || carta.pdf_vinculado?.nombre, !!carta.pdf_usuario)">{{ carta.pdf_usuario ? 'Ver Carta firmada' : carta.pdf_firmado_disponible ? 'Carta firmada' : carta.pdf_vinculado ? 'Ver Carta vinculada' : cerrada ? 'Ver Carta histórica' : 'Ver Carta' }}</button>
+          @if (!cerrada) {
+            @if (carta.estado !== 'FIRMADA') { <button class="signed-upload-button" type="button" [disabled]="!puedeSubirFirmaGrupal()" (click)="seleccionarPdfUsuario()">Agregar Carta firmada</button> }
+            <button class="signed-upload-button" type="button" [disabled]="!puedeVincularPdfGrupal()" (click)="vincularPdfCarpeta()">{{ carta.estado === 'FIRMADA' || carta.pdf_usuario || carta.pdf_firmado_disponible || carta.pdf_vinculado ? 'Cambiar carta' : 'Vincular Carta de la carpeta' }}</button>
+          }
+          <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA'" (click)="enviarGrupal()"><ng-icon name="simpleMinutemailer" size="1.15rem" aria-hidden="true" />{{ carta.fecha_envio ? 'Reenviar carta grupal' : 'Enviar carta grupal' }}</button>
+          @if (carta.estado === 'ENVIADO') {
+            @for (persona of carta.destinatarios_correo ?? []; track persona.payroll) {
+              <button type="button" class="send-button" [disabled]="procesando || cerrada" (click)="enviarRecordatorioLegacy(persona)">Recordatorio · {{ persona.nombre }}</button>
+            }
+          }
         </div>
       }
       @if (carta.seguimiento_individual) {
@@ -126,10 +146,11 @@
             <span class="badge" [class.signed]="persona.estado === 'FIRMADA'" [class.sent]="persona.estado === 'ENVIADO'" [class.failed]="persona.estado === 'ERROR_ENVIO' || persona.estado === 'ENVIANDO'">{{ estado(persona) }}</span>
           </div>
           @if (persona.cicloArchivado) { <p class="person-action-explanation">Participación anterior {{ persona.cicloArchivado }} · Solo consulta</p> }
-          @if (persona.pdf_firmado_disponible) { <p class="person-action-explanation">Documento firmado recibido. Se conserva tal como fue incorporado.</p> }
-        @else if (persona.pdf_vinculado) { <p class="person-action-explanation">PDF vinculado: {{ persona.pdf_vinculado.nombre }} · Guardado en la carpeta original.</p> }
-        @else if ((persona.estado_individual ?? persona.estado) === 'FIRMADA') { <p class="person-action-explanation">{{ persona.pdf_vinculado ? 'PDF firmado vinculado; los envíos están bloqueados.' : 'Firma registrada; falta incorporar el PDF firmado mediante Verificar firmas.' }}</p> }
-        @if (persona.nombre_archivo) { <p class="document-filename"><ng-icon name="fluentDocumentPdf" size="1.1rem" aria-hidden="true" />{{ persona.nombre_archivo }}</p> }
+          @if (persona.pdf_usuario) { <p class="person-action-explanation"> {{ persona.pdf_usuario.nombre }}</p> }
+        @else if (persona.pdf_firmado_disponible) { <p class="person-action-explanation">Carta firmada</p> }
+        @else if (persona.pdf_vinculado) { <p class="person-action-explanation">Carta vinculada: {{ persona.pdf_vinculado.nombre }} · Guardada en la carpeta original.</p> }
+        @else if ((persona.estado_individual ?? persona.estado) === 'FIRMADA') { <p class="person-action-explanation">Firma registrada. Puedes seleccionar su Carta conservando la fecha de firma.</p> }
+        @if (persona.nombre_archivo || persona.pdf_usuario) { <p class="document-filename"><ng-icon name="fluentDocumentPdf" size="1.1rem" aria-hidden="true" />{{ persona.pdf_usuario?.nombre || persona.nombre_archivo }}</p> }
           <div class="dates"><div><span>Último envío</span><strong>{{ persona.fecha_envio ? (persona.fecha_envio | date:'dd/MM/yyyy · HH:mm') : 'Pendiente' }}</strong></div><div><span>Firma recibida</span><strong>{{ persona.fecha_firma ? (persona.fecha_firma | date:'dd/MM/yyyy · HH:mm') : 'Pendiente' }}</strong></div></div>
           @if (esRetirado(persona)) {
             <div class="retirement-note"><strong>Retirado el {{ persona.fecha_retiro | date:'dd/MM/yyyy · HH:mm' }} por {{ persona.retirado_por || 'Sistema' }}</strong><p>{{ persona.motivo_retiro }}</p></div>
@@ -139,17 +160,19 @@
             <button class="history-button" type="button" [attr.aria-expanded]="historialAbierto === clavePersona(persona)" [attr.aria-controls]="'historial-persona-' + carta.id + '-' + clavePersona(persona)" (click)="alternarHistorial(persona)">{{ historialAbierto === clavePersona(persona) ? 'Ocultar historial' : 'Ver historial' }} <span class="history-count">{{ persona.historial?.length || 0 }}</span><span aria-hidden="true">{{ historialAbierto === clavePersona(persona) ? '−' : '+' }}</span></button>
             <div class="tools participant-tools">
               @if (persona.cicloArchivado) {
-                <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, persona.payroll, false, persona.cicloArchivado, persona.pdf_vinculado?.nombre || persona.nombre_archivo)">Ver PDF anterior</button>
+                <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, persona.payroll, false, persona.cicloArchivado, persona.pdf_usuario?.nombre || persona.pdf_vinculado?.nombre || persona.nombre_archivo, !!persona.pdf_usuario)">Ver Carta anterior</button>
               } @else {
               @if (carta.seguimiento_individual) {
-               <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, persona.payroll, (esRetirado(persona) || cerrada) && !persona.pdf_firmado_disponible && !persona.pdf_vinculado, undefined, persona.pdf_vinculado?.nombre || persona.nombre_archivo)">{{ persona.pdf_vinculado ? 'Ver PDF vinculado' : persona.pdf_firmado_disponible ? 'PDF firmado' : (esRetirado(persona) || cerrada) ? 'Ver PDF histórico' : 'Ver carta' }}</button>
-               @if (!esRetirado(persona) && !cerrada) { <button type="button" [disabled]="procesando || persona.estado === 'ENVIANDO'" (click)="buscarPdf(persona)">{{ persona.pdf_firmado_disponible || persona.pdf_vinculado ? 'Cambiar vínculo PDF' : 'Buscar PDF en carpeta' }}</button> }
-              <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA' || esRetirado(persona) || persona.estado === 'FIRMADA'" (click)="enviar(persona)">{{ persona.estado === 'ENVIADO' || persona.estado === 'ERROR_ENVIO' || persona.estado === 'ENVIANDO' ? 'Reenviar' : 'Enviar carta' }}</button>
-              @if (!persona.pdf_firmado_disponible && !persona.pdf_vinculado && !esRetirado(persona)) {
-                <app-subir-carta-firmada #cargaFirma [disabled]="!puedeSubirFirma(persona)" [cartaId]="carta.id" [payroll]="persona.payroll" [contexto]="persona.nombre + ' · Nómina ' + persona.payroll" (guardado)="firmaSubida($event)" />
-                <button class="signed-upload-button" type="button" [disabled]="!puedeSubirFirma(persona)" [attr.title]="puedeSubirFirma(persona) ? 'Agregar PDF firmado' : 'No disponible para una carta firmada, retirada o con envío en curso'" (click)="cargaFirma.abrir()">Agregar carta firmada</button>
-              }
+               <button type="button" [disabled]="procesando" (click)="cartas.verPdf(carta.id, persona.payroll, (esRetirado(persona) || cerrada) && !persona.pdf_usuario && !persona.pdf_firmado_disponible && !persona.pdf_vinculado, undefined, persona.pdf_usuario?.nombre || persona.pdf_vinculado?.nombre || persona.nombre_archivo, !!persona.pdf_usuario)">{{ persona.pdf_usuario ? 'Ver Carta firmada' : persona.pdf_vinculado ? 'Ver Carta vinculada' : persona.pdf_firmado_disponible ? 'Carta firmada' : (esRetirado(persona) || cerrada) ? 'Ver Carta histórica' : 'Ver Carta' }}</button>
+                @if (!esRetirado(persona) && !cerrada) {
+                  @if (persona.estado !== 'FIRMADA') { <button class="signed-upload-button" type="button" [disabled]="!puedeSubirFirma(persona)" (click)="seleccionarPdfUsuario(persona)">Agregar Carta firmada</button> }
+                  <button class="signed-upload-button" type="button" [disabled]="!puedeVincularPdf(persona)" (click)="vincularPdfCarpeta(persona)">{{ persona.estado === 'FIRMADA' || persona.pdf_usuario || persona.pdf_firmado_disponible || persona.pdf_vinculado ? 'Cambiar carta' : 'Vincular Carta de la carpeta' }}</button>
+                }
+              <button class="send-button" type="button" [disabled]="procesando || cerrada || carta.estado === 'FIRMADA' || esRetirado(persona) || persona.estado === 'FIRMADA'" (click)="enviar(persona)">{{ persona.fecha_envio ? 'Reenviar carta' : 'Enviar carta' }}</button>
               <!-- <button class="primary" type="button" [disabled]="procesando || cerrada || esRetirado(persona) || persona.estado !== 'ENVIADO'" (click)="firmar(persona)">Registrar firma</button>-->
+              }
+              @if (puedeEnviarRecordatorio(persona)) {
+                <button type="button" class="send-button" [disabled]="procesando" (click)="enviarRecordatorio(persona)">Enviar recordatorio</button>
               }
               <button class="retire-button" type="button" [disabled]="procesando || cerrada || esRetirado(persona) || persona.rol === 'TITULAR' || persona.estado === 'ENVIANDO'" (click)="retirar(persona)" [attr.title]="persona.rol === 'TITULAR' ? 'El titular solo cambia por reasignación' : null">Retirar del equipo</button>
               }
@@ -163,7 +186,7 @@
               @if (historial(persona).length) {
                 <ol class="timeline">
                   @for (evento of historial(persona); track $index) {
-                    <li [class.signed-added]="evento.accion === 'CARTA_AGREGADA_CARPETA'"><span class="timeline-dot" aria-hidden="true"></span><div><strong>{{ accionHistorial(evento.accion) }}</strong><p>{{ evento.fecha | date:'dd/MM/yyyy · HH:mm' }} · <span>{{ usuarioHistorial(evento, persona) }}</span></p>@if (evento.detalle) { <span class="event-detail">{{ detalleHistorial(evento, persona) }}</span> }</div></li>
+                    <li [class.signed-added]="evento.accion === 'CARTA_AGREGADA_CARPETA' || evento.accion === 'CARTA_PDF_USUARIO_CONFIRMADO'"><span class="timeline-dot" aria-hidden="true"></span><div><strong>{{ accionHistorial(evento.accion) }}</strong><p>{{ evento.fecha | date:'dd/MM/yyyy · HH:mm' }} · <span>{{ usuarioHistorial(evento, persona) }}</span></p>@if (evento.detalle) { <span class="event-detail">{{ detalleHistorial(evento, persona) }}</span> }</div></li>
                   }
                 </ol>
               } @else {
@@ -177,5 +200,5 @@
     } @else {
       @if (procesando) { <p role="status" class="notice">{{ accionActual }}</p> }
     }
+    <app-vincular-pdf-carpeta (vinculado)="carpetaVinculada($event)" (ocupado)="ocupadoCarpeta($event)" />
   </section>
-<app-vincular-pdf-carpeta (vinculado)="pdfVinculado($event)" (ocupado)="vinculoOcupado($event)" />

@@ -63,10 +63,10 @@
         <div class="orders-list">
           @for (orden of registrosFiltrados(); track orden.Orden_Id) {
             <article class="order-row">
-              <div class="order-number">#{{ orden.Orden_Id }}</div>
-              <div class="order-info"><strong>{{ orden.Usuario || 'No registrado' }}</strong><span>{{ orden.Fecha || 'Fecha no disponible' }}</span></div>
-              <div class="order-comment">{{ orden.Comentario || 'Sin comentario' }}</div>
-              <div class="order-total"><strong>{{ orden.Total_Equipos }}</strong><span>{{ orden.Total_Equipos === 1 ? 'equipo' : 'equipos' }}</span></div>
+              <div class="order-number">#<app-search-highlight [text]="orden.Orden_Id" [term]="termino" /></div>
+              <div class="order-info"><strong><app-search-highlight [text]="orden.Usuario || 'No registrado'" [term]="termino" /></strong><span><app-search-highlight [text]="orden.Fecha || 'Fecha no disponible'" [term]="termino" /></span></div>
+              <div class="order-comment"><app-search-highlight [text]="orden.Comentario || 'Sin comentario'" [term]="termino" /></div>
+              <div class="order-total"><strong><app-search-highlight [text]="orden.Total_Equipos" [term]="termino" /></strong><span>{{ orden.Total_Equipos === 1 ? 'equipo' : 'equipos' }}</span></div>
               <button class="button button-secondary detail-button" type="button" (click)="abrirOrden(orden)">
                 <ng-icon name="tablerListDetails" size="1.15em" aria-hidden="true"></ng-icon>
                 <span>Ver detalle</span>

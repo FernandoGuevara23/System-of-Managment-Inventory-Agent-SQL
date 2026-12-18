@@ -10,7 +10,10 @@ public sealed partial class SignatureFolderMonitor(IServiceScopeFactory scopes, 
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private SignatureScanStatus last = new(false, false, null, "Sin revisiones realizadas.", 0, [], []);
-    private bool Enabled => config.GetValue<bool>("Cartas:FirmasArchivo:Enabled");
+    // Manual browser selection is independent of IIS access to the UNC share.
+    // Opt back into the legacy server scanner explicitly when its permissions are available.
+    public bool Enabled => config.GetValue<bool>("Cartas:FirmasArchivo:Enabled")
+        && !config.GetValue("Cartas:FirmasArchivo:SeleccionManual", true);
     public SignatureScanStatus Status => last with { Enabled = Enabled, Running = gate.CurrentCount == 0 };
     public sealed record Observation(long Size, long Modified, DateTime SeenAt);
     public sealed class FolderState

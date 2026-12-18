@@ -149,6 +149,7 @@ export class DashboardComponent implements OnInit {
       ACTUALIZACION_LINEA: 'Línea actualizada',
       CARTA_ENVIADA: 'Carta responsiva enviada',
       CARTA_PDF_VINCULADO: 'PDF vinculado desde carpeta',
+      CARTA_PDF_USUARIO_CONFIRMADO: 'PDF firmado confirmado desde el Explorador',
       CARTA_CREADA: 'Carta responsiva creada',
       DONACION: 'Equipo donado',
       CARTA_CERRADA: 'Carta responsiva cerrada',

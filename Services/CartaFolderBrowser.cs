@@ -61,7 +61,8 @@ public sealed class CartaFolderBrowser(SignatureFolderMonitor monitor, IConfigur
             foreach (var info in new DirectoryInfo(root).EnumerateFiles("*", SearchOption.TopDirectoryOnly))
             {
                 lifetime.ApplicationStopping.ThrowIfCancellationRequested();
-                if (!info.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase) || (info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if (!info.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase) || (info.Attributes & FileAttributes.ReparsePoint) != 0
+                    || Guid.TryParseExact(Path.GetFileNameWithoutExtension(info.Name), "N", out _)) continue;
                 if (next.Count >= maxEntries) throw new CartaException($"La carpeta supera el límite de {maxEntries:N0} PDF del buscador. Ajusta Cartas:Explorador:MaxEntries en el servidor.", 409);
                 var id = oldIds.GetValueOrDefault(info.Name) ?? Guid.NewGuid().ToString("N");
                 next.Add(new(new(id, info.Name, info.Length, info.LastWriteTimeUtc), Normalize(info.Name)));

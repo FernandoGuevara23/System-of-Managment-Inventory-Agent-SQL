@@ -12,10 +12,38 @@ public sealed class SmtpCartaMail(IConfiguration configuration, RuntimeApplicati
 {
     public MailMessage Message(JsonObject snapshot, IReadOnlyCollection<string> recipients, byte[] attachment, string filename)
     {
+        var recipientName = CartasService.S(snapshot["nombre_titular"]);
+        var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cartas", "correo.html"))
+            .Replace("{nombre}", WebUtility.HtmlEncode(recipientName));
+        var message = CreateMessage(snapshot, recipients,
+            $"Carta Responsiva - {recipientName} - {CartasService.S(snapshot["hostname"])}",
+            "Adjunto se encuentra la carta responsiva del equipo asignado.", html);
+        try
+        {
+            message.Attachments.Add(new Attachment(new MemoryStream(attachment, writable: false), filename, MediaTypeNames.Application.Pdf));
+            return message;
+        }
+        catch { message.Dispose(); throw; }
+    }
+
+    public MailMessage ReminderMessage(JsonObject snapshot, string recipient, string letterName)
+    {
+        var name = CartasService.S(snapshot["nombre_titular"]);
+        var safeName = WebUtility.HtmlEncode(name);
+        var safeLetterName = WebUtility.HtmlEncode(letterName);
+        var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cartas", "recordatorio-firma.html"))
+            .Replace("{nombre}", safeName)
+            .Replace("{nombreCarta}", safeLetterName);
+        var body = $"Buen día {name},\n\nAún no has firmado tu carta responsiva {letterName}. Si todavía no has pasado por tu equipo, cuando la firmes aprovechamos para entregártelo.";
+        return CreateMessage(snapshot, [recipient], $"Recordatorio de firma - {letterName}", body, html);
+    }
+
+    private MailMessage CreateMessage(JsonObject snapshot, IReadOnlyCollection<string> recipients, string subject, string body, string html)
+    {
         var settings = runtimeSettings.GetMail();
         var sender = settings.Sender.Length > 0 ? settings.Sender : settings.Username;
         if (sender.Length == 0) throw new InvalidOperationException("Falta configurar el remitente SMTP.");
-        var message = new MailMessage { From = new MailAddress(sender), Subject = $"Carta Responsiva - {CartasService.S(snapshot["nombre_titular"])} - {CartasService.S(snapshot["hostname"])}", SubjectEncoding = Encoding.UTF8, BodyEncoding = Encoding.UTF8, Body = "Adjunto se encuentra la carta responsiva del equipo asignado." };
+        var message = new MailMessage { From = new MailAddress(sender), Subject = subject, SubjectEncoding = Encoding.UTF8, BodyEncoding = Encoding.UTF8, Body = body };
         try
         {
             foreach (var address in recipients.Select(r => r.Trim()).Where(r => r.Length > 0).Distinct()) message.To.Add(address);
@@ -27,17 +55,22 @@ public sealed class SmtpCartaMail(IConfiguration configuration, RuntimeApplicati
                 var address = new MailAddress(item.Trim());
                 if (addresses.Add(address.Address)) message.CC.Add(address);
             }
-            var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cartas", "correo.html")).Replace("{nombre}", WebUtility.HtmlEncode(CartasService.S(snapshot["nombre_titular"])));
             var view = AlternateView.CreateAlternateViewFromString(html, Encoding.UTF8, MediaTypeNames.Text.Html);
             var logo = Path.Combine(AppContext.BaseDirectory, "Cartas", "Marquardt.jpg");
             if (File.Exists(logo)) view.LinkedResources.Add(new LinkedResource(logo, MediaTypeNames.Image.Jpeg) { ContentId = "logoMarquardt" });
             message.AlternateViews.Add(view);
-            message.Attachments.Add(new Attachment(new MemoryStream(attachment, writable: false), filename, MediaTypeNames.Application.Pdf));
             return message;
         }
         catch { message.Dispose(); throw; }
     }
-    public async Task Send(JsonObject snapshot, IReadOnlyCollection<string> recipients, byte[] attachment, string filename)
+
+    public Task Send(JsonObject snapshot, IReadOnlyCollection<string> recipients, byte[] attachment, string filename) =>
+        SendWithSmtp(() => Message(snapshot, recipients, attachment, filename), filename);
+
+    public Task SendReminder(JsonObject snapshot, string recipient, string letterName) =>
+        SendWithSmtp(() => ReminderMessage(snapshot, recipient, letterName), "recordatorio de firma");
+
+    private async Task SendWithSmtp(Func<MailMessage> createMessage, string filename)
     {
         var settings = runtimeSettings.GetMail();
         var server = settings.Server.Trim(); var user = settings.Username.Trim();
@@ -53,7 +86,7 @@ public sealed class SmtpCartaMail(IConfiguration configuration, RuntimeApplicati
         var seconds = int.TryParse(configuration["Mail:SMTP_TIMEOUT_SECONDS"] ?? configuration["SMTP_TIMEOUT_SECONDS"] ?? Environment.GetEnvironmentVariable("SMTP_TIMEOUT_SECONDS"), out var configuredTimeout) ? Math.Clamp(configuredTimeout, 10, 120) : 30;
         try
         {
-            using var message = Message(snapshot, recipients, attachment, filename);
+            using var message = createMessage();
             using var smtp = new SmtpClient(server, port) {
                 DeliveryMethod = SmtpDeliveryMethod.Network, EnableSsl = tls, UseDefaultCredentials = false,
                 Credentials = new NetworkCredential(user, password), Timeout = seconds * 1000

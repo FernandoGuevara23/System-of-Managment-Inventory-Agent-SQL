@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, finalize, timeout } from 'rxjs';
-import { CarpetaFirmasArchivo, CartaResponsivaService, DestinoFirmaArchivo, FolderConnection, OpcionesDestinoFirmaArchivo, RevisionFirmasArchivo } from '../../../services/cartas.service';
+import { CarpetaFirmasArchivo, CartaResponsivaService, FolderConnection, RevisionFirmasArchivo } from '../../../services/cartas.service';
 import { CartaResponsiva } from '../../../models/cartas.model';
 import { DialogService } from '../../services/dialog.service';
 
@@ -25,9 +25,6 @@ export class SubirCartaFirmadaComponent {
   private readonly cd = inject(ChangeDetectorRef);
   private consulta?: Subscription;
   configuracion: CarpetaFirmasArchivo | null = null;
-  destinos: DestinoFirmaArchivo[] = [];
-  destinoSeleccionado = '';
-  carpetaPadre: string | null = null;
   maxFileBytes = 0;
   archivo: File | null = null;
   cargando = false;
@@ -37,46 +34,35 @@ export class SubirCartaFirmadaComponent {
 
   get cargaDirecta(): boolean { return this.cartaId !== undefined; }
   get cargaHabilitada(): boolean { return !!this.configuracion?.enabled; }
-  get carpetaActual(): string {
-    return this.configuracion && this.destinoSeleccionado
-      ? `${this.configuracion.folder}${this.configuracion.folder.endsWith('\\') ? '' : '\\'}${this.destinoSeleccionado}`
-      : this.configuracion?.folder ?? '';
-  }
-
   abrir(): void {
     if (this.disabled || this.subiendo) return;
     this.archivo = null; this.entrada.nativeElement.value = '';
     this.ventana.nativeElement.showModal();
-    if (this.cargaDirecta) this.cargarDestinos(); else this.cargarCarpeta();
+    if (this.cargaDirecta) this.cargarOpcionesCargaDirecta(); else this.cargarCarpeta();
   }
   cargarCarpeta(): void {
     this.consulta?.unsubscribe();
-    this.configuracion = null; this.destinos = []; this.maxFileBytes = 0; this.error = ''; this.cargando = true;
+    this.configuracion = null; this.maxFileBytes = 0; this.error = ''; this.cargando = true;
     this.consulta = this.cartas.carpetaFirmasArchivo().pipe(timeout(15000), takeUntilDestroyed(this.destroyRef),
       finalize(() => { this.cargando = false; this.cd.markForCheck(); })).subscribe({
       next: r => { if (r.success && r.data) { this.configuracion = r.data; this.maxFileBytes = r.data.maxFileBytes; } else this.error = r.error ?? 'No se pudo consultar la carpeta.'; },
       error: e => { this.error = e.error?.error ?? 'No se pudo consultar la carpeta configurada.'; }
     });
   }
-  cargarDestinos(relativePath = ''): void {
+  cargarOpcionesCargaDirecta(): void {
     this.consulta?.unsubscribe();
-    this.configuracion = null; this.destinos = []; this.destinoSeleccionado = relativePath; this.carpetaPadre = null; this.maxFileBytes = 0; this.error = ''; this.cargando = true;
-    this.consulta = this.cartas.destinosFirmaArchivo(relativePath).pipe(timeout(30000), takeUntilDestroyed(this.destroyRef),
+    this.configuracion = null; this.maxFileBytes = 0; this.error = ''; this.cargando = true;
+    this.consulta = this.cartas.opcionesCargaDirecta().pipe(timeout(15000), takeUntilDestroyed(this.destroyRef),
       finalize(() => { this.cargando = false; this.cd.markForCheck(); })).subscribe({
       next: r => {
-        const options: OpcionesDestinoFirmaArchivo | undefined = r.data;
-        if (r.success && options) {
-          this.configuracion = { folder: options.root, enabled: options.enabled, maxFileBytes: options.maxFileBytes };
-          this.destinos = options.folders;
-          this.destinoSeleccionado = options.current;
-          this.carpetaPadre = options.parent;
-          this.maxFileBytes = options.maxFileBytes;
-        } else this.error = r.error ?? 'No se pudieron consultar las carpetas destino.';
+        if (r.success && r.data) {
+          this.configuracion = { folder: '', enabled: r.data.enabled, maxFileBytes: r.data.maxFileBytes };
+          this.maxFileBytes = r.data.maxFileBytes;
+        } else this.error = r.error ?? 'No se pudieron consultar las opciones de carga.';
       },
-      error: e => { this.error = e.error?.error ?? 'No se pudieron consultar las carpetas destino.'; }
+      error: e => { this.error = e.error?.error ?? 'No se pudieron consultar las opciones de carga.'; }
     });
   }
-  navegarDestino(relativePath: string | null): void { this.cargarDestinos(relativePath ?? ''); }
   probarConexion(): void {
     if (this.probandoConexion || this.cargando || this.subiendo || !this.configuracion) return;
     this.probandoConexion = true;
@@ -128,7 +114,7 @@ export class SubirCartaFirmadaComponent {
     if (this.subiendo || this.cargando || !this.archivo || !this.cargaHabilitada) return;
     this.subiendo = true; this.error = '';
     const payroll = this.payroll === undefined ? undefined : String(this.payroll);
-    this.cartas.subirFirmaArchivo(this.archivo, this.cartaId, payroll, this.cargaDirecta ? this.destinoSeleccionado : undefined).pipe(timeout(120000), takeUntilDestroyed(this.destroyRef),
+    this.cartas.subirFirmaArchivo(this.archivo, this.cartaId, payroll).pipe(timeout(120000), takeUntilDestroyed(this.destroyRef),
       finalize(() => { this.subiendo = false; this.cd.markForCheck(); })).subscribe({
       next: r => {
         if (!r.success || !r.data) { this.error = r.error ?? 'No se recibió el resultado de la revisión.'; return; }

@@ -19,12 +19,13 @@ import { AlertComponent } from '../../../../shared/components/alert/alert.compon
 import type { AlertType } from '../../../../shared/components/alert/alert.component';
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { SearchClearDirective } from '../../../../shared/directives/search-clear.directive';
+import { SearchHighlightComponent } from '../../../../shared/components/search-highlight/search-highlight.component';
 
 @Component({
   selector: 'app-lineas',
   host: { '[class.dashboard-action]': '!!accionDashboard' },
   standalone: true,
-  imports: [LineasImportacionComponent, CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent, SearchClearDirective],
+  imports: [LineasImportacionComponent, CommonModule, FormsModule, ReactiveFormsModule, AlertComponent, NgIconComponent, SearchClearDirective, SearchHighlightComponent],
   viewProviders: [provideIcons({ phosphorPhoneCallBold })],
   templateUrl: './lineas.component.html',
   styleUrls: ['./lineas.component.css', '../../../../shared/styles/dashboard-action.css']
@@ -646,7 +647,7 @@ export class LineasComponent implements OnInit {
         }
         const estabaEditando = this.editando !== null;
         const serviceTagAnterior = this.editando?.Service_Tag;
-        this.tipoMensaje = estabaEditando ? 'warning' : 'success';
+        this.tipoMensaje = 'success';
         this.mensaje = estabaEditando ? 'Línea actualizada correctamente' : 'Línea registrada correctamente';
         this.guardando = false;
         if (respuesta.data) {
